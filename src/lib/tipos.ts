@@ -1,0 +1,86 @@
+// Tipos y reglas que comparten el servidor y la pantalla.
+
+import type { NombreIcono } from "./iconos";
+
+export const MIN = 60_000;
+export const HORA = 60 * MIN;
+
+export type Sentido = "ida" | "vuelta";
+export const DIA = 24 * HORA;
+
+export type TipoReporte =
+  | "luz" | "agua"
+  | "accidente" | "calle" | "semaforo"
+  | "inundacion" | "arbol" | "bache" | "alumbrado" | "basura";
+export type Grupo = "servicios" | "transito" | "barrio";
+
+export const GRUPOS: Record<Grupo, string> = { servicios: "Sin servicio", transito: "Tránsito", barrio: "Problemas en la calle" };
+
+interface Tipo {
+  nombre: string;
+  icono: NombreIcono;
+  ayuda: string;
+  grupo: Grupo;
+  dura: number;
+  /** Se cuenta por barrio (cortes) en vez de por esquina. */
+  porBarrio?: boolean;
+  /** Se pinta la cuadra entera en el mapa. */
+  cuadra?: boolean;
+}
+
+export const TIPOS: Record<TipoReporte, Tipo> = {
+  luz: { nombre: "Corte de luz", icono: "luz", ayuda: "No hay luz en tu casa o tu cuadra", grupo: "servicios", dura: 4 * HORA, porBarrio: true },
+  agua: { nombre: "Corte de agua", icono: "agua", ayuda: "No sale agua o sale muy poca", grupo: "servicios", dura: 6 * HORA, porBarrio: true },
+  accidente: { nombre: "Accidente", icono: "choque", ayuda: "Hay un choque y el tránsito está lento", grupo: "transito", dura: HORA, cuadra: true },
+  calle: { nombre: "Calle cortada", icono: "obra", ayuda: "No se puede pasar, por obra u otro motivo", grupo: "transito", dura: DIA, cuadra: true },
+  semaforo: { nombre: "Semáforo roto", icono: "semaforo", ayuda: "Está apagado o no cambia", grupo: "transito", dura: DIA },
+  inundacion: { nombre: "Calle inundada", icono: "olas", ayuda: "El agua tapa la calle", grupo: "barrio", dura: 6 * HORA, cuadra: true },
+  arbol: { nombre: "Árbol o cable caído", icono: "arbol", ayuda: "Tapa la calle o es un peligro. No te acerques a los cables", grupo: "barrio", dura: 12 * HORA },
+  bache: { nombre: "Bache", icono: "cono", ayuda: "Hay un pozo peligroso en la calle", grupo: "barrio", dura: 15 * DIA },
+  alumbrado: { nombre: "Luz de la calle rota", icono: "foco", ayuda: "La cuadra está a oscuras de noche", grupo: "barrio", dura: 7 * DIA },
+  basura: { nombre: "Basura acumulada", icono: "basura", ayuda: "No pasó el camión o hay un basural", grupo: "barrio", dura: 3 * DIA },
+};
+export const LISTA_TIPOS = Object.keys(TIPOS) as [TipoReporte, ...TipoReporte[]];
+
+/** Confirmaciones para mostrar un reporte destacado. */
+export const PARA_CONFIRMAR = 3;
+/** Votos de "ya no está" para bajar un reporte. */
+export const PARA_BAJAR = 2;
+/** Reportes del mismo tipo en un barrio para pintar el barrio entero. */
+export const PARA_AGRUPAR = 3;
+
+export interface Reporte {
+  id: string;
+  tipo: TipoReporte;
+  lat: number;
+  lng: number;
+  /** Id del barrio, o null si el punto no cae en ninguno. */
+  barrio: string | null;
+  /** Esquina o cuadra más cercana. Los cortes de luz y agua no la llevan: van por barrio. */
+  lugar: string | null;
+  creado: number;
+  vence: number;
+  confirmaciones: number;
+}
+
+export interface EstadoSentido {
+  /** Mediana de los cruces de los últimos 30 minutos. */
+  minutos: number | null;
+  /** Cuántos cruces entraron en esa mediana. */
+  cruces: number;
+  ultimo: { cuando: number; tardo: number } | null;
+  enFila: number;
+  /** Desde cuándo espera la persona que entró primero, entre las que siguen en la fila. */
+  esperaDesde: number | null;
+}
+
+export interface Estado {
+  ahora: number;
+  puente: Record<Sentido, EstadoSentido>;
+  reportes: Reporte[];
+}
+
+export interface Fila {
+  sentido: Sentido;
+  entro: number;
+}

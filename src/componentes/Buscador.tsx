@@ -1,0 +1,80 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { buscar, Resultado } from "@/lib/buscar";
+import { iconoCapa } from "@/lib/filtros";
+import type { NombreIcono } from "@/lib/iconos";
+import { Icono } from "./Icono";
+
+export const ICONOS: Record<Exclude<Resultado["tipo"], "capa">, NombreIcono> = { calle: "calle", esquina: "lugar", barrio: "mapa", puente: "puente" };
+
+/** Campo con resultados mientras se escribe. Lo usan el mapa y el formulario del foro. */
+export function Buscador({ etiqueta, solo, enfocar, children, onElegir }: {
+  etiqueta: string;
+  /** Qué clase de resultados mostrar. Sin esto, todos. */
+  solo?: Resultado["tipo"][];
+  enfocar?: boolean;
+  /** Lo que se ve mientras no se escribió nada. */
+  children?: React.ReactNode;
+  /** Si devuelve un texto, se sigue buscando con eso. */
+  onElegir(r: Resultado): string | void;
+}) {
+  const id = useId();
+  const campo = useRef<HTMLInputElement>(null);
+  const [texto, setTexto] = useState("");
+  const [motor, setMotor] = useState<{ buscar: typeof buscar } | "falló" | null>(null);
+  useEffect(() => void import("@/lib/buscar").then(setMotor, () => setMotor("falló")), []);
+  useEffect(() => {
+    if (enfocar) campo.current?.focus();
+  }, [enfocar]);
+
+  const pide = texto.trim().length > 1;
+  const { resultados, sinAltura } = useMemo(() => {
+    const r = pide && motor && motor !== "falló" ? motor.buscar(texto) : { resultados: [], sinAltura: false };
+    return solo ? { ...r, resultados: r.resultados.filter((x) => solo.includes(x.tipo)) } : r;
+  }, [texto, pide, motor, solo]);
+
+  function elegir(r: Resultado) {
+    const sigue = onElegir(r);
+    if (typeof sigue !== "string") return;
+    setTexto(sigue);
+    campo.current?.focus();
+  }
+
+  return (
+    <div className="busqueda">
+      <label htmlFor={id} className="oculto">{etiqueta}</label>
+      <div className="busqueda-campo">
+        <Icono n="buscar" />
+        <input
+          ref={campo} id={id} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={80}
+          placeholder={etiqueta} value={texto} onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault(); // en el foro está adentro de un formulario
+            if (resultados[0]) elegir(resultados[0]);
+          }}
+        />
+      </div>
+      <p className="oculto" role="status">{pide && motor ? `${resultados.length} resultados` : ""}</p>
+      {motor === "falló" && <p className="error">No se pudieron cargar las calles. Revisá la conexión y volvé a entrar.</p>}
+      {sinAltura && resultados.length > 0 && <p className="nota">El mapa no tiene numeración. Elegí la calle y después la esquina más cercana.</p>}
+      {resultados.length > 0 && (
+        <ul className="lista">
+          {resultados.map((r) => (
+            <li key={`${r.tipo}|${r.nombre}|${r.detalle}|${r.tipo === "esquina" ? r.punto.lat : ""}`}>
+              <button type="button" onClick={() => elegir(r)}>
+                <span className="punto neutro"><Icono n={r.tipo === "capa" ? iconoCapa(r.capa) : ICONOS[r.tipo]} /></span>
+                <span><strong>{r.nombre}</strong>{r.detalle && <small>{r.detalle}</small>}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pide && motor && motor !== "falló" && !resultados.length && (
+        <p className="vacio">No encontramos “{texto.trim()}”. Probá con otra calle cercana{solo ? "" : ", el barrio, o tocá el lugar en el mapa"}.</p>
+      )}
+      {!pide && children}
+    </div>
+  );
+}
