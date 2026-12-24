@@ -11,7 +11,7 @@ npm run build
 
 En desarrollo, sin Google configurado, entrás al foro como un usuario local que también modera.
 
-La versión de prueba está en https://iguazu-en-vivo.vercel.app. Para subir cambios: `npx vercel deploy --prod`. Las variables de `.env.example` se cargan en Vercel.
+La versión de prueba está en https://iguazu-en-vivo.vercel.app. Se publica sola con cada `git push` a `main`. Las demás ramas generan una vista previa aparte. Las variables de `.env.example` se cargan en Vercel.
 
 - `src/lib/acciones.ts`: todo lo que se puede hacer (entrar a la fila, cruzar, reportar, votar).
 - `src/lib/foro.ts`: publicar, comentar, denunciar y moderar. `src/lib/filtro.ts` decide qué se revisa antes de salir.
