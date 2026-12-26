@@ -3,6 +3,7 @@ import { Overpass } from "next/font/google";
 import Link from "next/link";
 import { Barra } from "@/componentes/Barra";
 import { Preparar } from "@/componentes/Instalar";
+import { Marca } from "@/componentes/Marca";
 import { DEMO } from "@/lib/modo";
 import "./globals.css";
 
@@ -14,9 +15,9 @@ const url =
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),
-  title: DEMO ? { default: "Demostración de Iguazú Vivo, con datos de prueba", template: "%s · Demostración de Iguazú Vivo" } : { default: "Iguazú Vivo: fila del puente y cortes en el mapa", template: "%s · Iguazú Vivo" },
+  title: DEMO ? { default: "Demostración de Iguazú Vivo, con datos de prueba", template: "%s · Demostración de Iguazú Vivo" } : { default: "Iguazú Vivo: qué pasa ahora en Puerto Iguazú", template: "%s · Iguazú Vivo" },
   description: DEMO ? "Los avisos, el puente, el foro y las métricas son datos de prueba. Las noticias son reales." :
-    "Cuánto se tarda ahora en cruzar el puente a Foz, y qué pasa en las calles de Puerto Iguazú: cortes de luz y agua, accidentes y más. Lo avisan los vecinos.",
+    "Cortes de luz y agua, accidentes y más en el mapa, avisados por los vecinos. También noticias locales, foro y la demora para cruzar a Foz.",
   openGraph: { siteName: "Iguazú Vivo", locale: "es_AR", type: "website" },
   appleWebApp: { title: "Iguazú Vivo", capable: true },
 };
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {DEMO && <p className="demo" role="note">Datos de prueba, salvo las noticias</p>}
         <header>
-          <Link href="/" className="marca">Iguazú Vivo</Link>
+          <Marca />
           <Barra />
         </header>
         <main>{children}</main>

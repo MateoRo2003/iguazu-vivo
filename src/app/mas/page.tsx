@@ -1,47 +1,54 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Pasos } from "@/componentes/Guia";
 import { Icono } from "@/componentes/Icono";
 import { Instalar } from "@/componentes/Instalar";
-import { Cuenta } from "@/componentes/Sesion";
-import { duracion } from "@/lib/textos";
-import { LISTA_TIPOS, TIPOS } from "@/lib/tipos";
+import { Grupo, Renglon } from "@/componentes/Menu";
+import { CuentaEnMenu } from "@/componentes/Sesion";
+import type { NombreIcono } from "@/lib/iconos";
 
-export const metadata: Metadata = { title: "Ayuda y cuenta" };
+export const metadata: Metadata = { title: "Más" };
+
+const ACCESOS: { href: string; icono: NombreIcono; titulo: string; detalle: string }[] = [
+  { href: "/?ver=puente", icono: "puente", titulo: "Puente", detalle: "Cuánto se tarda" },
+  { href: "/telefonos", icono: "telefono", titulo: "Teléfonos", detalle: "Tocá y llamá" },
+  { href: "/reclamar", icono: "escribir", titulo: "Reclamar", detalle: "Luz, agua y calles" },
+  { href: "/metricas", icono: "metricas", titulo: "Métricas", detalle: "Qué pasa y dónde" },
+];
+
+const EMERGENCIAS = [["911", "Policía"], ["107", "Ambulancia"], ["100", "Bomberos"]];
 
 export default function Mas() {
   return (
-    <div className="columna">
-      <h1>Ayuda y cuenta</h1>
-      <Link className="btn btn-principal btn-icono" href="/noticias"><Icono n="noticias" /> Noticias de Iguazú</Link>
-      <Link className="btn btn-borde btn-icono" href="/telefonos"><Icono n="telefono" /> Teléfonos útiles</Link>
-      <Link className="btn btn-borde btn-icono" href="/reclamar"><Icono n="escribir" /> Hacer un reclamo</Link>
-      <Link className="btn btn-borde btn-icono" href="/sugerencias"><Icono n="idea" /> Mandar una sugerencia</Link>
-      <h2>Tenela como app</h2>
-      <Instalar />
-      <h2>Qué pasa en Iguazú</h2>
-      <Link className="btn btn-borde btn-icono" href="/metricas"><Icono n="metricas" /> Ver las métricas</Link>
-      <h2>Cómo se usa</h2>
-      <Pasos />
-      <h2>Qué se puede avisar</h2>
-      <ul className="lista leyenda">
-        {LISTA_TIPOS.map((t) => (
-          <li key={t}>
-            <span className={`punto ${t}`} ><Icono n={TIPOS[t].icono} /></span>
-            <span><strong>{TIPOS[t].nombre}</strong><small>{TIPOS[t].ayuda}. Se borra en {duracion(TIPOS[t].dura)} si nadie más avisa{TIPOS[t].tope && `, y nunca queda más de ${duracion(TIPOS[t].tope)}`}.</small></span>
-          </li>
+    <div className="columna menu">
+      <h1>Más</h1>
+      <nav className="accesos" aria-label="Accesos">
+        {ACCESOS.map((a) => (
+          <Link key={a.href} href={a.href} className={`acceso-${a.icono}`}>
+            <span><Icono n={a.icono} /></span>
+            <strong>{a.titulo}</strong>
+            <small>{a.detalle}</small>
+          </Link>
         ))}
-      </ul>
-      <h2>Emergencias</h2>
-      <p>Esta página no avisa a emergencias. Llamá al <a href="tel:911">911</a> (policía), <a href="tel:107">107</a> (ambulancia) o <a href="tel:100">100</a> (bomberos). En <Link href="/telefonos">Teléfonos útiles</Link> están todos.</p>
-      <h2>Tu cuenta del foro</h2>
-      <Cuenta />
-      <nav className="enlaces" aria-label="Información">
-        <Link href="/terminos">Reglas</Link>
-        <Link href="/privacidad">Privacidad</Link>
-        <Link href="/contacto">Contacto</Link>
       </nav>
-      <p className="nota">Hecha por vecinos. No es una página oficial.</p>
+      <section className="grupo">
+        <h2>Emergencias</h2>
+        <div className="llamar">
+          {EMERGENCIAS.map(([n, quien]) => <a key={n} href={`tel:${n}`}><strong>{n}</strong><small>{quien}</small></a>)}
+        </div>
+      </section>
+      <CuentaEnMenu />
+      <Grupo titulo="La app">
+        <Instalar />
+        <Renglon icono="tocar" titulo="Cómo se usa" href="/mas/como-se-usa" />
+        <Renglon icono="megafono" titulo="Qué se puede avisar" detalle="Y cuánto dura cada aviso" href="/mas/avisos" />
+        <Renglon icono="idea" titulo="Mandar una sugerencia" href="/sugerencias" />
+      </Grupo>
+      <Grupo titulo="Información">
+        <Renglon icono="documento" titulo="Reglas" href="/terminos" />
+        <Renglon icono="escudo" titulo="Privacidad" href="/privacidad" />
+        <Renglon icono="mensaje" titulo="Contacto" href="/contacto" />
+      </Grupo>
+      <p className="nota">Hecha por vecinos. No es una página oficial ni avisa a emergencias.</p>
     </div>
   );
 }

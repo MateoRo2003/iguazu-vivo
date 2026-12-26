@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { NIVELES, PARA_MARCAR, transito } from "@/lib/puente";
 import { duracion, largo, plural, tiempo } from "@/lib/textos";
 import { MIN, type Estado, type EstadoSentido, type Fila, type Sentido } from "@/lib/tipos";
 import { Icono } from "./Icono";
+import { Titulo } from "./Panel";
 
 const NOMBRE: Record<Sentido, string> = { ida: "a Foz", vuelta: "a Argentina" };
 export const SENTIDOS = ["ida", "vuelta"] as const;
@@ -37,21 +39,35 @@ function Tiempo({ sentido, e, ahora }: { sentido: Sentido; e: EstadoSentido; aho
   );
 }
 
-/** Cartel finito arriba del mapa en el teléfono. */
-export function Tira({ estado, ahora, fila, onAbrir }: { estado: Estado | null; ahora: number; fila: Fila | null; onAbrir(): void }) {
+/** Lo primero que se ve en el inicio: el dato del puente, chico, y la entrada a las noticias. */
+export function Vistazo({ estado, ahora, fila, onPuente }: { estado: Estado | null; ahora: number; fila: Fila | null; onPuente(): void }) {
+  if (fila)
+    return (
+      <div className="vistazo">
+        <button onClick={onPuente}>
+          <Icono n="puente" />
+          <span className="vistazo-fila">Estás en la fila {NOMBRE[fila.sentido]} hace <b>{duracion(ahora - fila.entro)}</b>. <u>Avisá cuando cruces</u></span>
+        </button>
+      </div>
+    );
   return (
-    <button className="tira" onClick={onAbrir}>
-      <Icono n="puente" />
-      {fila ? (
-        <span className="tira-fila">Estás en la fila {NOMBRE[fila.sentido]} hace <b>{duracion(ahora - fila.entro)}</b>. <u>Avisá cuando cruces</u></span>
-      ) : (
-        SENTIDOS.map((s) => {
-          const t = estado && tiempo(estado.puente[s], ahora);
-          return <span key={s} className="tira-dato"><small>{s === "ida" ? "A Foz" : "A Argentina"}</small><b>{t ? `${t} min` : "sin datos"}</b></span>;
-        })
-      )}
-      <Icono n="derecha" />
-    </button>
+    <div className="vistazo">
+      <button onClick={onPuente}>
+        <Icono n="puente" />
+        <span className="oculto">Demora en el puente.</span>
+        {SENTIDOS.map((s) => {
+          const e = estado?.puente[s];
+          const t = e && tiempo(e, ahora);
+          return (
+            <span key={s} className="vistazo-dato">
+              <small>{t && e.cola && <i className={e.cola.nivel} />}{s === "ida" ? "A Foz" : "A Arg."}</small>
+              <b>{t ? `${t} min` : estado ? "sin datos" : "…"}</b>
+            </span>
+          );
+        })}
+      </button>
+      <Link href="/noticias"><Icono n="noticias" /> Noticias</Link>
+    </div>
   );
 }
 
@@ -65,14 +81,15 @@ interface Props {
   onCruzar(): void;
   onSalir(): void;
   onCompartir(): void;
+  onCerrar(): void;
 }
 
-export function Puente({ estado, ahora, fila, ocupado, onEntrar, onMarcar, onCruzar, onSalir, onCompartir }: Props) {
+export function Puente({ estado, ahora, fila, ocupado, onEntrar, onMarcar, onCruzar, onSalir, onCompartir, onCerrar }: Props) {
   const [eligiendo, setEligiendo] = useState(false);
 
   return (
-    <section className="cartel" aria-labelledby="titulo-puente">
-      <h2 id="titulo-puente">Puente Tancredo Neves</h2>
+    <section className="cartel" aria-label="Puente a Foz">
+      <Titulo onCerrar={onCerrar}>Puente Tancredo Neves</Titulo>
       <div className="sentidos" aria-busy={!estado}>
         {estado ? SENTIDOS.map((s) => <Tiempo key={s} sentido={s} e={estado.puente[s]} ahora={ahora} />) : <p className="detalle">Cargando…</p>}
       </div>

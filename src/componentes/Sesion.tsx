@@ -6,6 +6,7 @@ import { useState } from "react";
 import { pedir, textoError, useYo } from "@/lib/cliente";
 import { DEMO } from "@/lib/modo";
 import { LARGO, type Yo } from "@/lib/temas";
+import { Grupo, Renglon } from "./Menu";
 
 export const BotonGoogle = ({ destino }: { destino: string }) => (
   <button className="btn btn-principal" onClick={() => signIn("google", { callbackUrl: destino })}>Entrar con Google</button>
@@ -49,13 +50,26 @@ export function Firma({ yo, anonimo, onCambio, onApodo }: { yo: Yo; anonimo: boo
   );
 }
 
+/** La cuenta del foro, en el menú “Más”. */
+export function CuentaEnMenu() {
+  const [yo] = useYo();
+  return (
+    <Grupo titulo="Tu cuenta del foro">
+      {!yo ? <Renglon icono="persona" titulo="Cargando…" />
+        : yo.entro ? <Renglon icono="persona" titulo={yo.apodo ?? "Elegí tu apodo"} detalle="Cambiar el apodo o salir" href="/mas/cuenta" />
+        : DEMO ? <Renglon icono="persona" titulo="Sin cuenta" detalle="En la demostración, el foro es solo para leer" />
+        : <Renglon icono="persona" titulo="Entrar con Google" detalle="Solo para escribir en el foro" href="/entrar?callbackUrl=%2Fmas" />}
+      {yo?.admin && <Renglon icono="listo" titulo="Administrar" detalle={`${yo.cola} del foro por revisar, ${yo.buzon ?? 0} sugerencias`} href="/moderar" />}
+    </Grupo>
+  );
+}
+
 export function Cuenta() {
   const [yo, refrescar] = useYo();
   if (!yo) return <p className="nota">Cargando…</p>;
-  if (!yo.entro) return <PedirEntrar volver="/mas" para="escribir en el foro" />;
+  if (!yo.entro) return <PedirEntrar volver="/mas/cuenta" para="escribir en el foro" />;
   return (
     <>
-      {yo.admin && <p><Link href="/moderar">Administrar: foro ({yo.cola} por revisar) y sugerencias ({yo.buzon ?? 0})</Link></p>}
       <FormApodo key={yo.apodo} actual={yo.apodo} onListo={refrescar} />
       <button className="btn btn-borde" onClick={() => signOut({ callbackUrl: "/" })}>Salir de mi cuenta</button>
     </>

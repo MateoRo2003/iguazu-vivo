@@ -25,7 +25,7 @@ import { Icono } from "./Icono";
 import { Sugerencias } from "./Sugerencias";
 import Mapa, { ADUANA, CENTRO, type Linea } from "./Mapa";
 import { Calle, Detalle, ElegirTipo, Lista, Lugar, Marcar, Titulo } from "./Panel";
-import { ComoFunciona, Puente, SENTIDOS, Tira } from "./Puente";
+import { ComoFunciona, Puente, SENTIDOS, Vistazo } from "./Puente";
 import { useUbicacion, type Falla } from "./ubicacion";
 
 /** Lo que este teléfono recuerda: su lugar en la fila, sus reportes y sus votos. */
@@ -421,6 +421,7 @@ export default function Inicio() {
   const verAviso = (clave: string) => ver !== "marcar" && ir({ ver: "aviso", id: clave });
   const verBarrio = (b: string) => ver !== "marcar" && ir({ ver: "barrio", id: b });
   const verSitio = (s: string) => ver !== "marcar" && ir({ ver: "sitio", id: s });
+  const vistazo = <Vistazo estado={estado} ahora={ahora} fila={propio.fila} onPuente={() => ir({ ver: "puente" })} />;
   const lista = (conCierre: boolean) => (
     <Lista
       avisos={avisos} foro={publicaciones} filtro={resumen(filtro)} ahora={ahora} cargado={Boolean(estado)} onElegir={verAviso}
@@ -440,11 +441,11 @@ export default function Inicio() {
         onElegir={verAviso} onMover={setCentro} onTocar={tocar} onForo={(p) => ver !== "marcar" && ir({ ver: "lugar", en: aTexto(p) })} onAduana={() => ver !== "marcar" && ir({ ver: "puente" })}
       >
         <div className="arriba">
-          <Tira estado={estado} ahora={ahora} fila={propio.fila} onAbrir={() => ir({ ver: "puente" })} />
           <div className="buscar-fila">
             <button className="abrir-buscador" onClick={() => ir({ ver: "buscar" })}><Icono n="buscar" /> Buscar calle, esquina o barrio</button>
             <button className="chip" onClick={() => ir({ ver: "filtros" })}><Icono n="filtros" /> Filtrar</button>
           </div>
+          {vistazo}
           <Chips filtro={filtro} cuentas={cuentas} extras={extras} onCambio={filtrar} onExtras={sumar} onCapas={() => ir({ ver: "capas" })} />
         </div>
         <button className="ubicarme" onClick={ubicarme}>
@@ -455,10 +456,10 @@ export default function Inicio() {
 
       <aside ref={hoja} tabIndex={-1} className="hoja" aria-label="Información">
         {ver && <div className="agarre" {...agarre} />}
-        <Puente
+        {ver === "puente" && <Puente
           estado={estado} ahora={ahora} fila={propio.fila} ocupado={ocupado}
-          onEntrar={entrar} onMarcar={marcarCola} onCruzar={cruzar} onSalir={salir} onCompartir={() => compartir(textoCompartir(estado!, Date.now()), "/?ver=puente")}
-        />
+          onEntrar={entrar} onMarcar={marcarCola} onCruzar={cruzar} onSalir={salir} onCompartir={() => compartir(textoCompartir(estado!, Date.now()), "/?ver=puente")} onCerrar={cerrar}
+        />}
         <div className="panel">
           {sinRed && (
             <p className="sin-red">Sin conexión.{estado && ` Estos datos son de hace ${duracion(Math.max(MIN, ahora - estado.ahora))}.`}</p>
@@ -542,7 +543,7 @@ export default function Inicio() {
                 </span>
                 <Icono n="arriba" />
               </button>
-              <div className="solo-ancho">{lista(false)}</div>
+              <div className="solo-ancho">{vistazo}{lista(false)}</div>
             </>
           )}
         </div>

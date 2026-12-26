@@ -155,7 +155,7 @@ export default function Mapa(p: Props) {
     const c = capas.current!.aduana.clearLayers();
     alActivar(
       L.marker(ADUANA, {
-        icon: L.divIcon({ className: "aduana", html: `<div>${svg("aduana")}<b>Aduana</b><small>${puente}</small></div>`, iconSize: [0, 0] }),
+        icon: L.divIcon({ className: "aduana", html: `<div>${svg("aduana")}<b>Aduana</b></div>`, iconSize: [0, 0] }),
         zIndexOffset: 1000,
       }),
       `Aduana y puente a Foz. ${puente}`,

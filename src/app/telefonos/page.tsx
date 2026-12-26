@@ -19,9 +19,9 @@ export default function Telefonos() {
         ))}
       </ul>
       {GRUPOS.map((g) => (
-        <section key={g.titulo}>
+        <section className="grupo" key={g.titulo}>
           <h2>{g.titulo}</h2>
-          <ul className="lista telefonos">
+          <ul>
             {g.telefonos.map((t) => (
               <li key={t.ver}>
                 <a href={enlaceDe(t)} {...(t.whatsapp && { target: "_blank", rel: "noopener noreferrer" })}>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { pedir } from "@/lib/cliente";
+import { Renglon } from "./Menu";
 
 interface Pedido extends Event {
   prompt(): Promise<void>;
@@ -40,6 +41,7 @@ export function Preparar() {
   return null;
 }
 
+/** Va como un renglón del menú. Si ya está instalada, no aparece. */
 export function Instalar() {
   const p = useSyncExternalStore((f) => (oyentes.add(f), () => oyentes.delete(f)), () => pedido, () => null);
   const [modo, setModo] = useState<"app" | "iphone" | "otro" | null>(null);
@@ -49,8 +51,8 @@ export function Instalar() {
     );
     return () => clearTimeout(t);
   }, []);
-  if (modo === "app") return <p>Ya la tenés instalada.</p>;
-  if (p) return <button className="btn btn-principal" onClick={() => void p.prompt().then(() => cambiar(null))}>Instalar en este teléfono</button>;
-  if (modo === "iphone") return <p>En Safari, tocá el botón de compartir y elegí “Agregar a inicio”.</p>;
-  return <p>Abrí el menú del navegador (⋮) y elegí “Instalar” o “Agregar a pantalla de inicio”.</p>;
+  if (modo === "app") return null;
+  const fila = { icono: "descargar", titulo: "Instalar la app" } as const;
+  if (p) return <Renglon {...fila} detalle="Queda con su ícono, como las demás" onClick={() => void p.prompt().then(() => cambiar(null))} />;
+  return <Renglon {...fila} detalle={modo === "iphone" ? "En Safari, tocá compartir y elegí “Agregar a inicio”" : "En el menú del navegador (⋮), elegí “Instalar” o “Agregar a pantalla de inicio”"} />;
 }

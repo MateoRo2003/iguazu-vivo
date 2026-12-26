@@ -9,7 +9,7 @@ export const plural = (n: number, uno: string, muchos = `${uno}s`) => `${n} ${n 
 export function duracion(ms: number): string {
   const m = Math.max(0, Math.round(ms / MIN));
   if (m < 1) return "menos de 1 min";
-  if (m < 90) return `${m} min`;
+  if (m < 90 && m !== 60) return `${m} min`;
   const h = Math.round(ms / HORA);
   return h < 48 ? `${h} h` : `${Math.round(h / 24)} días`;
 }
