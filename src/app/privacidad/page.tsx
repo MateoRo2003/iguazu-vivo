@@ -15,6 +15,7 @@ export default function Privacidad() {
         <li><strong>Los problemas que confirman 3 vecinos o más:</strong> qué es, dónde y cuántos avisaron. Eso se publica en las métricas y se le puede mandar por correo a la entidad que corresponde. Nunca va quién avisó. En los cortes de luz y agua va el barrio, no el punto.</li>
         <li><strong>Los cruces del puente:</strong> el sentido, la hora en que entraste a la fila y la hora en que cruzaste. Quedan guardados sin ningún dato que te identifique, para saber a qué hora conviene cruzar.</li>
         <li><strong>Un número al azar en tu navegador</strong> (una cookie). Sirve para que nadie confirme su propio reporte ni vote dos veces. No dice quién sos y los demás no lo ven.</li>
+        <li><strong>Que alguien entró hoy.</strong> Tu navegador suma uno a la cuenta de visitas del día, una sola vez. No se guarda quién fue ni qué miró.</li>
         <li><strong>Tus últimas 4 búsquedas en el mapa.</strong> Quedan solo en tu teléfono o tu computadora, para mostrártelas de nuevo. No nos llegan, y las podés borrar desde el buscador.</li>
         <li><strong>Una huella de tu conexión</strong>, por una hora, para frenar abusos. No guardamos la dirección IP tal cual.</li>
       </ul>
@@ -34,19 +35,25 @@ export default function Privacidad() {
       <h2>Si hacés un reclamo</h2>
       <ul>
         <li>Tu nombre, tu correo y tu teléfono van en el reclamo, para que la entidad te pueda responder. Los ven la Municipalidad, el IMAS o Energía de Misiones, según a quién le reclames.</li>
-        <li>No los guardamos en nuestra base ni los publicamos. Para las métricas queda solo que hubo un reclamo, de qué tipo y en qué barrio.</li>
+        <li>No los guardamos en nuestra base ni los publicamos. Para las métricas queda solo que hubo un reclamo, a qué entidad y, a veces, de qué tipo y en qué barrio.</li>
         <li>Cuando lo manda la página, pasa por Resend, el servicio que entrega el correo, que conserva una copia por un tiempo.</li>
       </ul>
 
+      <h2>Si mandás una sugerencia</h2>
+      <p>
+        La lee solo quien administra la página. Se guarda lo que escribiste, el lugar del mapa que estabas mirando y, si lo dejaste, tu correo o tu teléfono. Se borra
+        cuando queda resuelta, o sola a los 180 días.
+      </p>
+
       <h2>Tu ubicación</h2>
       <p>
-        Si tocás el botón de ubicación o “Estoy ahí”, el teléfono centra el mapa ahí. Esa ubicación no se envía ni se guarda. Lo único que se guarda es el
-        punto que confirmás con “Avisar”: en un corte de luz, si no querés marcar tu casa, marcá la esquina.
+        Si tocás “Dónde estoy” y das permiso, el teléfono te muestra con un punto azul que se mueve con vos mientras la página está abierta, y las próximas
+        veces aparece solo. Nadie más lo ve: esa ubicación no se envía ni se guarda. Lo único que se guarda es el punto que confirmás con “Avisar”: en un corte de luz, si no querés marcar tu casa, marcá la esquina.
       </p>
 
       <h2>Servicios que usa la página</h2>
       <p>
-        El mapa se carga desde los servidores de OpenStreetMap, que ven tu dirección IP como cualquier página que visitás. La página está
+        El mapa se carga desde los servidores de OpenStreetMap, que ven tu dirección IP como cualquier página que visitás. Si prendés la capa “Tránsito”, también la ve TomTom, que hace esos datos. La página está
         alojada en Vercel y los datos en Upstash.
       </p>
 

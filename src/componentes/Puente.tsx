@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { transito } from "@/lib/puente";
 import { duracion, plural, tiempo } from "@/lib/textos";
 import { MIN, type Estado, type EstadoSentido, type Fila, type Sentido } from "@/lib/tipos";
 import { Icono } from "./Icono";
@@ -30,6 +31,7 @@ function Tiempo({ sentido, e, ahora }: { sentido: Sentido; e: EstadoSentido; aho
           {crece ? `Está creciendo: hay gente hace ${duracion(espera)}` : `${plural(e.enFila, "persona")} en la fila`}
         </p>
       )}
+      {!t && <a className="btn btn-linea transito" href={transito(sentido)} target="_blank" rel="noreferrer">Ver tránsito en Google Maps</a>}
     </div>
   );
 }
@@ -114,6 +116,10 @@ export function ComoFunciona() {
         <li><strong>Pasaste el último control:</strong> volvé y tocá “Ya crucé”.</li>
         <li><strong>Los demás ven tu tiempo,</strong> junto con el de todos los que cruzaron en la última media hora.</li>
       </ol>
+      <p className="nota">
+        Mientras nadie avise, “Ver tránsito en Google Maps” te muestra cuánto calcula Google para ese cruce en este momento. Mide cómo se mueven los autos: lo que
+        tardan los controles puede no estar incluido.
+      </p>
       <p className="nota">Si vas manejando, que lo toque quien te acompaña.</p>
     </>
   );

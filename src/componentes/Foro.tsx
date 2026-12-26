@@ -103,7 +103,7 @@ function DeTema({ tema, clase }: { tema: Tema | null; clase: string | null }) {
           ))}
         </nav>
       )}
-      <p className="nota">{tema ? TEMAS[tema].ayuda : "Preguntas y avisos entre vecinos. Podés escribir como anónimo."}</p>
+      <p className="nota">{tema ? TEMAS[tema].ayuda : "Preguntas y avisos entre vecinos."} Para leer no hace falta cuenta; para escribir sí, y podés aparecer como anónimo.</p>
       {error && <p className="error" role="alert">{error} <button className="enlace" onClick={() => cargar(0)}>Reintentar</button></p>}
       {!posts ? (
         !error && <p className="nota">Cargando…</p>

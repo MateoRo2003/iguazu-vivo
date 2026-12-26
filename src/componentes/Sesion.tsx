@@ -12,7 +12,7 @@ export const BotonGoogle = ({ destino }: { destino: string }) => (
 
 export const PedirEntrar = ({ volver, para }: { volver: string; para: string }) => (
   <p className="caja">
-    Para {para} tenés que entrar con Google. Los demás no ven tu nombre ni tu correo.{" "}
+    Para leer no hace falta cuenta. Para {para} tenés que entrar con Google. Los demás no ven tu nombre ni tu correo.{" "}
     <Link href={`/entrar?callbackUrl=${encodeURIComponent(volver)}`}>Entrar</Link>
   </p>
 );
@@ -54,7 +54,7 @@ export function Cuenta() {
   if (!yo.entro) return <PedirEntrar volver="/mas" para="escribir en el foro" />;
   return (
     <>
-      {yo.admin && <p><Link href="/moderar">Moderar el foro{yo.cola ? ` (${yo.cola} por revisar)` : ""}</Link></p>}
+      {yo.admin && <p><Link href="/moderar">Administrar: foro ({yo.cola} por revisar) y sugerencias ({yo.buzon ?? 0})</Link></p>}
       <FormApodo key={yo.apodo} actual={yo.apodo} onListo={refrescar} />
       <button className="btn btn-borde" onClick={() => signOut({ callbackUrl: "/" })}>Salir de mi cuenta</button>
     </>

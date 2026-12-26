@@ -44,6 +44,10 @@ export const CALLES = new Map<string, Par[][]>();
 for (const { nombre, puntos } of TRAMOS)
   if (nombre) CALLES.set(nombre, [...(CALLES.get(nombre) ?? []), puntos.map((p): Par => [p.lat, p.lng])]);
 
+/** Cuántas calles con nombre pasan por adentro de un contorno. */
+export const callesEn = (borde: number[][]) =>
+  [...CALLES.values()].filter((tramos) => tramos.some((t) => t.some(([lat, lng]) => dentro({ lat, lng }, borde)))).length;
+
 export interface Esquina {
   nombres: string[];
   punto: Punto;

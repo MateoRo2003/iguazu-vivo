@@ -1,10 +1,11 @@
-// Buscador de calles, esquinas, barrios y problemas. Perdona acentos, abreviaturas y faltas comunes
+// Buscador de calles, esquinas, barrios, lugares útiles y problemas. Perdona acentos, abreviaturas y faltas comunes
 // ("irigoyen" encuentra Yrigoyen). Pesa por los datos de las calles: en el navegador se carga aparte.
 
-import { BARRIOS, barrioDe, conBarrio } from "./barrios";
+import { BARRIOS, barrioDe, barrioPorId, conBarrio } from "./barrios";
 import { CALLES, LISTA_ESQUINAS } from "./calles";
 import { CAPAS_FORO, nombreCapa, type Capa } from "./filtros";
 import { distancia, type Punto } from "./geo";
+import { LUGARES } from "./lugares";
 import { LISTA_TIPOS } from "./tipos";
 
 export type Resultado =
@@ -12,6 +13,7 @@ export type Resultado =
   | { tipo: "esquina"; nombre: string; detalle: string; punto: Punto }
   | { tipo: "barrio"; nombre: string; detalle: string; id: string }
   | { tipo: "capa"; nombre: string; detalle: string; capa: Capa }
+  | { tipo: "sitio"; nombre: string; detalle: string; id: string }
   | { tipo: "puente"; nombre: string; detalle: string };
 
 export interface Busqueda {
@@ -68,6 +70,8 @@ const LARGOS = new Map([...CALLES].map(([n, tramos]) => [
   tramos.reduce((s, t) => s + t.slice(1).reduce((m, [lat, lng], i) => m + distancia({ lat: t[i][0], lng: t[i][1] }, { lat, lng }), 0), 0),
 ]));
 const ZONAS = BARRIOS.map((b) => ({ b, e: entrada(b.nombre) }));
+/** Las paradas sin nombre no se buscan: se ven en el mapa. */
+const SITIOS = LUGARES.filter((l) => l.nombre !== l.que).map((l) => ({ l, e: entrada(`${l.nombre} ${l.mas ?? ""}`) }));
 const PUENTE = entrada("Aduana Puente Tancredo Neves Foz fila frontera");
 const PROBLEMAS = [...LISTA_TIPOS, ...CAPAS_FORO].map((capa) => ({ capa, e: entrada(nombreCapa(capa)) }));
 
@@ -111,6 +115,7 @@ function nombres(q: string[]): Resultado[] {
   // Con una o dos letras coincidiría casi todo
   if (q.join("").length > 2) {
     sumar(puntaje(q, PUENTE), () => ({ tipo: "puente", nombre: "Aduana y puente a Foz", detalle: "Ver cuánto se tarda" }));
+    for (const { l, e } of SITIOS) sumar(puntaje(q, e), () => ({ tipo: "sitio", nombre: l.nombre, detalle: [l.que, barrioPorId(l.barrio)?.nombre].filter(Boolean).join(" · "), id: l.id }));
     for (const { capa, e } of PROBLEMAS) sumar(puntaje(q, e), () => ({ tipo: "capa", nombre: nombreCapa(capa), detalle: "Ver solo esto en el mapa", capa }));
   }
   return r.sort((a, b) => a.n - b.n || (a.largo === b.largo ? 0 : b.largo - a.largo) || a.r.nombre.localeCompare(b.r.nombre, "es", { numeric: true })).slice(0, 12).map((x) => x.r);

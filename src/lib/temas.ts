@@ -136,6 +136,8 @@ export interface Yo {
   enRevision: Ref[];
   /** Cantidad por moderar. Solo para administradores. */
   cola: number;
+  /** Sugerencias sin leer. Solo para administradores. */
+  buzon?: number;
 }
 export interface EnCola {
   ref: Ref;

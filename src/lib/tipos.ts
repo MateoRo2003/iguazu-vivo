@@ -10,7 +10,7 @@ export const DIA = 24 * HORA;
 
 export type TipoReporte =
   | "luz" | "agua"
-  | "accidente" | "calle" | "semaforo"
+  | "accidente" | "lento" | "calle" | "semaforo"
   | "inundacion" | "arbol" | "bache" | "alumbrado" | "basura";
 export type Grupo = "servicios" | "transito" | "barrio";
 
@@ -32,6 +32,7 @@ export const TIPOS: Record<TipoReporte, Tipo> = {
   luz: { nombre: "Corte de luz", icono: "luz", ayuda: "No hay luz en tu casa o tu cuadra", grupo: "servicios", dura: 4 * HORA, porBarrio: true },
   agua: { nombre: "Corte de agua", icono: "agua", ayuda: "No sale agua o sale muy poca", grupo: "servicios", dura: 6 * HORA, porBarrio: true },
   accidente: { nombre: "Accidente", icono: "choque", ayuda: "Hay un choque y el tránsito está lento", grupo: "transito", dura: HORA, cuadra: true },
+  lento: { nombre: "Tránsito lento", icono: "auto", ayuda: "Hay fila o se avanza muy despacio", grupo: "transito", dura: HORA, cuadra: true },
   calle: { nombre: "Calle cortada", icono: "obra", ayuda: "No se puede pasar, por obra u otro motivo", grupo: "transito", dura: DIA, cuadra: true },
   semaforo: { nombre: "Semáforo roto", icono: "semaforo", ayuda: "Está apagado o no cambia", grupo: "transito", dura: DIA },
   inundacion: { nombre: "Calle inundada", icono: "olas", ayuda: "El agua tapa la calle", grupo: "barrio", dura: 6 * HORA, cuadra: true },

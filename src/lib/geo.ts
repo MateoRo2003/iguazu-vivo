@@ -3,8 +3,8 @@
 export type Punto = { lat: number; lng: number };
 type Anillo = readonly (readonly number[])[]; // [lng, lat], como en GeoJSON
 
-const M_LAT = 110_900;
-const M_LNG = 111_320 * Math.cos((25.61 * Math.PI) / 180);
+export const M_LAT = 110_900;
+export const M_LNG = 111_320 * Math.cos((25.61 * Math.PI) / 180);
 
 export const distancia = (a: Punto, b: Punto) => Math.hypot((a.lat - b.lat) * M_LAT, (a.lng - b.lng) * M_LNG);
 

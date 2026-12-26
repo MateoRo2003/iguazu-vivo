@@ -7,9 +7,9 @@ import { Icono } from "./Icono";
 const PASOS: { icono: NombreIcono; titulo: string; texto: string }[] = [
   { icono: "tocar", titulo: "Tocá una calle", texto: "O buscala por el nombre, con su esquina. Avisá qué pasa (corte de luz, accidente, bache y más) o escribí en el foro sobre esa calle." },
   { icono: "aduana", titulo: "Tocá la aduana", texto: "Ves cuánto se tarda en cruzar a Foz y en volver. Si estás en la fila, avisá." },
-  { icono: "filtros", titulo: "Filtrá el mapa", texto: "Con “Filtrar” ves solo un barrio, o solo los problemas que te interesan." },
+  { icono: "filtros", titulo: "Elegí qué ver", texto: "Con “Filtrar” ves solo un barrio o un problema. Con “Más para ver” sumás los barrios con su nombre, farmacias, escuelas y otros lugares." },
   { icono: "pulgar", titulo: "Confirmá lo que ves", texto: "Tocá un ícono del mapa y decí si sigue así o ya no está. Entre todos queda al día." },
-  { icono: "foro", titulo: "Usá el foro", texto: "Preguntá, publicá una mascota perdida con fotos, o buscá trabajo. Podés escribir como anónimo, pero tenés que entrar con Google. Para avisar en el mapa no hace falta cuenta." },
+  { icono: "foro", titulo: "Usá el foro", texto: "Leer es libre, sin cuenta. Para preguntar, publicar una mascota perdida o buscar trabajo entrás con Google, y podés aparecer como anónimo. Para avisar en el mapa no hace falta cuenta." },
 ];
 
 export function Pasos() {

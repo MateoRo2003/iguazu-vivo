@@ -14,9 +14,11 @@ import type { Usuario } from "./foro";
 const COOKIE = "dispositivo";
 const ID = /^[0-9a-f-]{36}$/;
 
+const redActual = async () => huella("ip", (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local");
+
 /** Quién hace la acción: una cookie al azar y una huella de la IP. No hay cuentas en esta etapa. */
 async function persona(): Promise<Persona> {
-  const [c, h] = await Promise.all([cookies(), headers()]);
+  const [c, red] = await Promise.all([cookies(), redActual()]);
   let dispositivo = c.get(COOKIE)?.value ?? "";
   if (!ID.test(dispositivo)) {
     dispositivo = crypto.randomUUID();
@@ -28,8 +30,7 @@ async function persona(): Promise<Persona> {
       path: "/",
     });
   }
-  const ip = h.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  return { dispositivo, red: huella("ip", ip) };
+  return { dispositivo, red };
 }
 
 /** Corre algo y convierte los errores en respuestas. */
@@ -58,6 +59,20 @@ export const accion = <T extends z.ZodType>(req: Request, esquema: T, hacer: (da
     // Después de responder: que nadie espere a que salga un correo
     after(() => avisarEntidades(db, e.reportes).catch(console.error));
     return { ...hecho, estado: e };
+  });
+
+/** Acción sin cuenta que no toca el mapa ni el puente. */
+export const accionSuelta = <T extends z.ZodType>(req: Request, esquema: T, hacer: (datos: z.infer<T>, p: Persona) => Promise<void>) =>
+  responder(async () => {
+    await hacer(await cuerpo(req, esquema), await persona());
+    return {};
+  });
+
+/** Solo suma a un contador: no pone la cookie ni mira cuál es. */
+export const contador = <T extends z.ZodType>(req: Request, esquema: T, hacer: (datos: z.infer<T>, red: string) => Promise<void>) =>
+  responder(async () => {
+    await hacer(await cuerpo(req, esquema), await redActual());
+    return {};
   });
 
 /** Acción del foro: hace falta haber entrado. */

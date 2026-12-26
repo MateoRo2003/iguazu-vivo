@@ -122,16 +122,18 @@ export function ElegirTipo({ onElegir, onCerrar }: { onElegir(t: TipoReporte): v
 }
 
 /** Tocaron una calle en el mapa. */
-export function Lugar({ nombre, barrio, cerca, posts, escribir, ahora, onAviso, onElegir, onBarrio, onCerrar }: {
+export function Lugar({ nombre, barrio, cerca, posts, escribir, corregir, ahora, onAviso, onElegir, onBarrio, onCerrar }: {
   nombre: string | null; barrio: string | null; cerca: Aviso[]; posts: EnMapa[]; ahora: number;
   /** Dirección para escribir en el foro sobre este lugar. */
   escribir: string;
+  /** Dirección para avisar que el mapa está mal ahí. */
+  corregir: string;
   onAviso(clave: string): void; onElegir(t: TipoReporte): void; onBarrio(): void; onCerrar(): void;
 }) {
   return (
     <>
       <Titulo onCerrar={onCerrar}>{mayuscula(nombre ?? barrio ?? "Este lugar")}</Titulo>
-      {barrio && <p className="nota">{nombre && `${barrio}. `}<button className="enlace" onClick={onBarrio}>Ver solo esta zona</button></p>}
+      {barrio && <p className="nota"><button className="enlace" onClick={onBarrio}>{barrio}</button></p>}
       {cerca.length > 0 && (
         <section>
           <h3>Ya avisaron acá</h3>
@@ -147,6 +149,7 @@ export function Lugar({ nombre, barrio, cerca, posts, escribir, ahora, onAviso, 
       <Link className="btn btn-borde btn-icono" href={escribir}><Icono n="escribir" /> Escribir en el foro sobre {nombre ? "esta calle" : "este lugar"}</Link>
       <h3>¿Hay un problema? Avisá qué pasa</h3>
       <Tipos onElegir={onElegir} />
+      <p className="nota">¿La calle tiene otro nombre o falta en el mapa? <Link href={corregir}>Avisanos</Link>.</p>
     </>
   );
 }

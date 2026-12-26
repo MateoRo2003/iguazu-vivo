@@ -32,6 +32,14 @@ test("los dos primeros posts de una cuenta esperan revisión y el tercero sale s
   expect((await listar(db, "puente")).posts).toHaveLength(0);
 });
 
+test("sin cuenta se leen las publicaciones y sus respuestas", async () => {
+  const { id } = await publicar(db, admin, post);
+  await comentar(db, admin, { post: id, texto: "Una respuesta", anonimo: true });
+  const { post: p, comentarios } = await leer(db, id, null);
+  expect(p.titulo).toBe(post.titulo);
+  expect(comentarios.map((c) => c.texto)).toEqual(["Una respuesta"]);
+});
+
 test("nunca se devuelve quién escribió", async () => {
   await elegirApodo(db, admin, "Tucán");
   const { id } = await publicar(db, admin, { ...post, anonimo: false });

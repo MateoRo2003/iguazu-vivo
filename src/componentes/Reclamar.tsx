@@ -85,6 +85,7 @@ export function Reclamar({ asunto: inicial, donde: lugar, punto, directo }: {
         : `mailto:${destino.correo}?subject=${encodeURIComponent(t.asunto)}&body=${encodeURIComponent(t.texto.replace(/\n/g, "\r\n"))}`;
       if (via === "whatsapp") window.open(enlace, "_blank", "noopener");
       else location.href = enlace;
+      void pedir("cuenta", { que: "reclamo", asunto }).catch(() => {});
       return setHecho({ via, a, correo: destino.correo, enlace, ...t });
     }
     setMandando(true);

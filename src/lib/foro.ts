@@ -138,6 +138,20 @@ export async function yo(db: Almacen, u: Usuario | null): Promise<Yo> {
   };
 }
 
+/** Cuánto se usó el foro. Cuenta solo lo que se ve publicado. */
+export async function cuentasForo(db: Almacen, desde: number) {
+  const posts = (await visibles(db, await db.lrange<string>(K.ids, 0, 499))).filter((p) => p.creado >= desde);
+  const temas = new Map<Tema, number>();
+  for (const p of posts) temas.set(p.tema, (temas.get(p.tema) ?? 0) + 1);
+  return {
+    publicaciones: posts.length,
+    respuestas: posts.reduce((s, p) => s + p.comentarios, 0),
+    /** Mascotas y objetos que ya aparecieron o volvieron con su dueño. */
+    aparecieron: posts.filter((p) => p.resuelto && (p.tema === "mascotas" || p.tema === "objetos")).length,
+    temas: [...temas].map(([tema, n]) => ({ tema, n })).sort((a, b) => b.n - a.n),
+  };
+}
+
 // ===== Escribir =====
 
 async function puedeEscribir(db: Almacen, u: Usuario, que: "posts" | "comentarios") {
@@ -154,7 +168,7 @@ async function firma(db: Almacen, u: Usuario, anonimo: boolean): Promise<string>
   return apodo;
 }
 
-const RESERVADOS = /an[oó]nim|admin|moderador|municip|polic[ií]a|aduana|migracion|iguaz[uú] ?en ?vivo/i;
+const RESERVADOS = /an[oó]nim|admin|moderador|municip|polic[ií]a|aduana|migracion|iguaz[uú] ?(en ?)?vivo/i;
 
 export async function elegirApodo(db: Almacen, u: Usuario, apodo: string): Promise<{ apodo: string }> {
   if (await db.hget(K.bloqueados, u.id)) throw new Aviso("Tu cuenta está bloqueada en el foro.", 403);
@@ -323,7 +337,7 @@ const lugarEnTexto = (l?: LugarForo | null) => {
 
 export type Decision = "aprobar" | "borrar" | "bloquear";
 
-function exigirAdmin(u: Usuario) {
+export function exigirAdmin(u: Usuario) {
   if (!u.admin) throw new Aviso("No tenés permiso para esto.", 403);
 }
 

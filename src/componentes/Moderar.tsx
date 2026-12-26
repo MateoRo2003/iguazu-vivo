@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { enMapa, TEMAS_BUZON, type EnBuzon } from "@/lib/buzon";
 import { pedir, textoError } from "@/lib/cliente";
 import { urlFoto, type EnCola, type Ref } from "@/lib/temas";
 import { mostrar } from "@/lib/telefono";
@@ -8,6 +10,7 @@ import { duracion, plural } from "@/lib/textos";
 
 interface Datos {
   cola: EnCola[];
+  buzon: EnBuzon[];
   bloqueados: { id: string; autor: string; cuando: number }[];
 }
 
@@ -41,6 +44,10 @@ export function Moderar() {
     await pedirCola(cuerpo);
     setOcupado(false);
   }
+  function sacar(id: string) {
+    if (seguro !== id) return setSeguro(id);
+    void hacer({ accion: "leida", id });
+  }
   function decidir(accion: string, ref: Ref) {
     const clave = `${accion}|${ref}`;
     if (accion !== "aprobar" && seguro !== clave) return setSeguro(clave);
@@ -49,12 +56,13 @@ export function Moderar() {
 
   return (
     <div className="columna">
-      <h1>Moderar el foro</h1>
+      <h1>Administrar</h1>
       {error && <p className="error" role="alert">{error}</p>}
       {!datos ? (
         !error && <p className="nota">Cargando…</p>
       ) : (
         <>
+          <h2>Foro</h2>
           {!datos.cola.length && <p className="vacio">No hay nada por revisar.</p>}
           <ul className="posts">
             {datos.cola.map((x) => (
@@ -79,6 +87,23 @@ export function Moderar() {
                       {seguro === `${d.accion}|${x.ref}` ? "¿Seguro? Tocá de nuevo" : d.texto}
                     </button>
                   ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <h2>Sugerencias</h2>
+          {!datos.buzon.length && <p className="vacio">No hay sugerencias nuevas.</p>}
+          <ul className="posts">
+            {datos.buzon.map((s) => (
+              <li key={s.id} className="post">
+                <small>{TEMAS_BUZON[s.tema].nombre}</small>
+                {s.donde && <strong>{s.donde}</strong>}
+                <p className="cuerpo">{s.texto}</p>
+                {s.contacto && <p className="nota">Para responderle: {s.contacto}</p>}
+                <p className="pie">hace {duracion(ahora - s.creado)}</p>
+                <div className="botones">
+                  <button className="btn btn-principal" disabled={ocupado} onClick={() => sacar(s.id)}>{seguro === s.id ? "¿Seguro? Se borra" : "Listo"}</button>
+                  {s.mapa && <Link className="btn btn-borde" href={enMapa(s.mapa)}>Ver en el mapa</Link>}
                 </div>
               </li>
             ))}

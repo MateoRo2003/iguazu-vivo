@@ -38,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/metricas">Métricas</Link>
             <Link href="/terminos">Reglas</Link>
             <Link href="/privacidad">Privacidad</Link>
+            <Link href="/sugerencias">Sugerencias</Link>
             <Link href="/contacto">Contacto</Link>
           </nav>
         </footer>

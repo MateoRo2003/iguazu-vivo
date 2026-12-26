@@ -6,14 +6,17 @@ import { useEffect, useRef, type RefObject } from "react";
 import trazadas from "@/datos/calles-trazadas.json";
 import zona from "@/datos/zona-iguazu.json";
 import type { Punto } from "@/lib/geo";
-import { barrioPorId } from "@/lib/barrios";
+import { BARRIOS, barrioPorId, centroDeBarrio, colorear, conBarrio, hectareas } from "@/lib/barrios";
+import { CLAVE_TRANSITO } from "@/lib/extras";
 import { capaDe } from "@/lib/filtros";
 import { svg, type NombreIcono } from "@/lib/iconos";
+import { GRUPOS_LUGAR, type LugarUtil } from "@/lib/lugares";
 import { titulo, type Aviso } from "@/lib/reportes";
 import { claseDe, TEMAS, type EnMapa } from "@/lib/temas";
 import { plural } from "@/lib/textos";
 import { PARA_CONFIRMAR, TIPOS } from "@/lib/tipos";
 import { Icono } from "./Icono";
+import type { Posicion } from "./ubicacion";
 
 export const CENTRO: Punto = { lat: -25.606, lng: -54.5712 };
 export const ADUANA: Punto = { lat: -25.60006, lng: -54.56186 };
@@ -40,6 +43,13 @@ interface Props {
   destino: string | null;
   /** Texto corto del cartel de la aduana. */
   puente: string;
+  /** Dónde está el teléfono, si dio permiso. */
+  yo: Posicion | null;
+  /** Todos los barrios dibujados, con su nombre. */
+  verBarrios: boolean;
+  verTransito: boolean;
+  sitios: LugarUtil[];
+  sitio: string | null;
   /** Cuadra más cercana, para mostrarla al pasar el mouse. */
   cuadraEn: ((p: Punto, metros: number) => Linea | null) | null;
   onElegir(clave: string): void;
@@ -47,6 +57,9 @@ interface Props {
   onTocar(p: Punto, metros: number): void;
   onForo(p: Punto): void;
   onAduana(): void;
+  onBarrio(id: string): void;
+  onSitio(id: string): void;
+  onSinTransito(): void;
   children?: React.ReactNode;
 }
 
@@ -55,6 +68,9 @@ const BORDE: Linea = zona.map(([lng, lat]) => [lat, lng]);
 const TRAZADAS: Linea[] = trazadas.map((c) => Array.from({ length: c.length / 2 }, (_, i) => [c[2 * i], c[2 * i + 1]]));
 const LIMITES = L.latLngBounds(BORDE);
 const AFUERA: Linea = [[-60, -120], [-60, 0], [20, 0], [20, -120]];
+
+/** Con menos zoom los nombres de los lugares se tapan entre sí. */
+const ZOOM_NOMBRES = 16;
 
 const centroDe = (a: Aviso): L.LatLngTuple => [
   a.reportes.reduce((s, r) => s + r.lat, 0) / a.reportes.length,
@@ -74,9 +90,9 @@ function alActivar(m: L.Marker, nombre: string, hacer: () => void) {
 }
 
 export default function Mapa(p: Props) {
-  const { mapaRef, avisos, foro, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente } = p;
+  const { mapaRef, avisos, foro, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente, yo, verBarrios, verTransito, sitios, sitio } = p;
   const caja = useRef<HTMLDivElement>(null);
-  const capas = useRef<Record<"barrio" | "avisos" | "foro" | "resaltado" | "aduana", L.LayerGroup> | null>(null);
+  const capas = useRef<Record<"barrios" | "sitios" | "barrio" | "avisos" | "foro" | "resaltado" | "aduana" | "yo", L.LayerGroup> | null>(null);
   const props = useRef(p);
   useEffect(() => void (props.current = p));
 
@@ -99,8 +115,12 @@ export default function Mapa(p: Props) {
       calle.setStyle({ weight: w });
       borde.setStyle({ weight: w + 1.5 });
     };
-    ancho();
-    m.on("zoomend", ancho);
+    const alZoom = () => {
+      ancho();
+      m.getContainer().classList.toggle("de-cerca", m.getZoom() >= ZOOM_NOMBRES);
+    };
+    alZoom();
+    m.on("zoomend", alZoom);
     // Lo que no es Iguazú queda tapado
     L.polygon([AFUERA, BORDE], { className: "afuera", interactive: false }).addTo(m);
 
@@ -114,7 +134,7 @@ export default function Mapa(p: Props) {
     m.on("moveend", () => props.current.onMover(m.getCenter()));
 
     const capa = () => L.layerGroup().addTo(m);
-    capas.current = { barrio: capa(), resaltado: capa(), foro: capa(), avisos: capa(), aduana: capa() };
+    capas.current = { barrios: capa(), sitios: capa(), barrio: capa(), yo: capa(), resaltado: capa(), foro: capa(), avisos: capa(), aduana: capa() };
     mapaRef.current = m;
     const ro = new ResizeObserver(() => m.invalidateSize({ animate: false }));
     ro.observe(caja.current!);
@@ -136,6 +156,79 @@ export default function Mapa(p: Props) {
       () => props.current.onAduana(),
     ).addTo(c);
   }, [puente]);
+
+  useEffect(() => {
+    const c = capas.current!.yo.clearLayers();
+    if (!yo) return;
+    // Sin clic propio: así se puede tocar la calle donde uno está parado
+    if (yo.precision > 15) L.circle(yo, { radius: yo.precision, className: "yo-error", interactive: false }).addTo(c);
+    L.marker(yo, {
+      icon: L.divIcon({ className: "yo", html: "<i></i><b>Estás acá</b>", iconSize: [22, 22] }),
+      interactive: false, keyboard: false, zIndexOffset: 2000,
+    }).addTo(c);
+  }, [yo]);
+
+  useEffect(() => {
+    if (!verTransito || !CLAVE_TRANSITO) return;
+    const capa = L.tileLayer("https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key={clave}&tileSize=256", {
+      clave: CLAVE_TRANSITO, maxZoom: 19, bounds: LIMITES, className: "capa-transito", attribution: "Tránsito © TomTom",
+    } as L.TileLayerOptions).addTo(mapaRef.current!);
+    let fallo = false;
+    capa.on("tileerror", () => {
+      if (!fallo) props.current.onSinTransito();
+      fallo = true;
+    });
+    const cada = setInterval(() => void (!document.hidden && capa.redraw()), 5 * 60_000);
+    return () => {
+      clearInterval(cada);
+      capa.remove();
+    };
+  }, [mapaRef, verTransito]);
+
+  useEffect(() => {
+    const c = capas.current!.barrios.clearLayers();
+    if (!verBarrios) return;
+    const m = mapaRef.current!;
+    const color = colorear();
+    // De mayor a menor: las zonas grandes quedan abajo de los barrios que tienen adentro
+    const nombres = [...BARRIOS].sort((a, b) => hectareas(b) - hectareas(a)).map((b) => {
+      // Sin clic propio: así se pueden seguir tocando las calles
+      L.polygon(b.borde.map(([lng, lat]) => [lat, lng]), { className: `barrio-capa b${color.get(b.id)}`, interactive: false }).addTo(c);
+      return alActivar(
+        L.marker(centroDeBarrio(b), { icon: L.divIcon({ className: "barrio-nombre", html: `<span>${b.nombre}</span>`, iconSize: [0, 0] }), zIndexOffset: -600 }),
+        `Ver ${conBarrio(b)}`,
+        () => props.current.onBarrio(b.id),
+      ).addTo(c);
+    });
+    // Los nombres que se pisan se esconden, y aparecen al acercar el mapa
+    const acomodar = () => {
+      const puestos: number[][] = [];
+      for (const n of nombres) {
+        const { x, y } = m.latLngToLayerPoint(n.getLatLng());
+        const el = n.getElement()!;
+        const { offsetWidth: w, offsetHeight: h } = el.firstElementChild as HTMLElement;
+        const libre = puestos.every(([px, py, pw, ph]) => Math.abs(px - x) > (pw + w) / 2 || Math.abs(py - y) > (ph + h) / 2);
+        el.style.visibility = libre ? "" : "hidden";
+        if (libre) puestos.push([x, y, w, h]);
+      }
+    };
+    acomodar();
+    m.on("zoomend", acomodar);
+    return () => void m.off("zoomend", acomodar);
+  }, [mapaRef, verBarrios]);
+
+  useEffect(() => {
+    const c = capas.current!.sitios.clearLayers();
+    for (const l of sitios)
+      alActivar(
+        L.marker(l, {
+          icon: L.divIcon({ className: `sitio ${l.grupo} ${l.id === sitio ? "elegido" : ""}`, html: `${svg(GRUPOS_LUGAR[l.grupo].icono)}${l.nombre === l.que ? "" : `<b>${l.nombre}</b>`}`, iconSize: [28, 28] }),
+          title: l.nombre, zIndexOffset: l.id === sitio ? 600 : -300,
+        }),
+        l.nombre,
+        () => props.current.onSitio(l.id),
+      ).addTo(c);
+  }, [sitios, sitio]);
 
   useEffect(() => {
     const c = capas.current!.barrio.clearLayers();

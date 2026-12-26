@@ -6,7 +6,7 @@ import { SALIDAS, type Salidas } from "./avisar";
 import { Aviso } from "./aviso";
 import { barrioDe } from "./barrios";
 import { enIguazu } from "./calles";
-import { anotar } from "./metricas";
+import { anotar, anotarUso } from "./metricas";
 import { ASUNTOS, escribirReclamo, type Reclamo } from "./reclamos";
 import { DIA, TIPOS, type TipoReporte } from "./tipos";
 
@@ -33,6 +33,7 @@ export async function mandarReclamo(
     console.error("No salió el reclamo", e);
     throw new Aviso("No pudimos mandar el reclamo. Probá de nuevo en un rato.", 502);
   }
+  await anotarUso(db, "reclamo", entidad, ahora);
   if (r.asunto in TIPOS) await anotar(db, "correos", { tipo: r.asunto as TipoReporte, barrio: r.punto ? (barrioDe(r.punto)?.id ?? null) : null }, ahora);
   return { numero };
 }

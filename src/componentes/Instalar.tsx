@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { pedir } from "@/lib/cliente";
 
 interface Pedido extends Event {
   prompt(): Promise<void>;
@@ -14,7 +15,17 @@ const cambiar = (p: Pedido | null) => {
   oyentes.forEach((f) => f());
 };
 
-/** Va en todas las páginas: guarda el permiso para instalar y registra el service worker. */
+/** Avisa una vez por día que alguien entró. No manda ningún dato de la persona. */
+function contarVisita() {
+  try {
+    const hoy = new Date().toDateString();
+    if (localStorage.getItem("iguazu-visita") === hoy) return;
+    localStorage.setItem("iguazu-visita", hoy);
+    void pedir("cuenta", { que: "visita", instalada: matchMedia("(display-mode: standalone)").matches }).catch(() => {});
+  } catch {}
+}
+
+/** Va en todas las páginas: cuenta la visita, guarda el permiso para instalar y registra el service worker. */
 export function Preparar() {
   useEffect(() => {
     const guardar = (e: Event) => {
@@ -22,6 +33,7 @@ export function Preparar() {
       cambiar(e as Pedido);
     };
     addEventListener("beforeinstallprompt", guardar);
+    contarVisita();
     if (process.env.NODE_ENV === "production") void navigator.serviceWorker?.register("/sw.js").catch(() => {});
     return () => removeEventListener("beforeinstallprompt", guardar);
   }, []);

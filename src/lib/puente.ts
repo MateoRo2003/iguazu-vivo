@@ -44,3 +44,36 @@ export function resumir(sentido: Sentido, cruces: Cruce[], filas: Fila[], ahora:
     esperaDesde: esperando.length ? Math.min(...esperando) : null,
   };
 }
+
+// De la ruta 12, antes de la Aduana, a la entrada de Foz, después del control brasileño
+const LADO_ARG = "-25.60597,-54.56381";
+const LADO_BRA = "-25.57476,-54.55169";
+// La avenida Mercosul es de doble mano separada: saliendo del otro carril, Google hace dar una vuelta de más
+const VUELTA_BRA = "-25.57669,-54.55413";
+
+/**
+ * Google Maps con el tránsito de este momento para cruzar. Es un enlace a propósito: sus condiciones no dejan
+ * mostrar esos minutos en una página con otro mapa, ni guardarlos.
+ */
+export function transito(sentido: Sentido): string {
+  const [origin, destination] = sentido === "ida" ? [LADO_ARG, LADO_BRA] : [VUELTA_BRA, LADO_ARG];
+  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin, destination, travelmode: "driving" })}`;
+}
+
+/** Con menos cruces que esto, el tiempo de una franja no dice nada. */
+export const MIN_FRANJA = 3;
+const FRANJA = 3;
+
+/** Lo que se tardó en un período, y según la hora en que entraron a la fila. */
+export function historial(sentido: Sentido, cruces: Cruce[], horaDe: (t: number) => number) {
+  const suyos = cruces.filter((c) => c.sentido === sentido);
+  const tardo = (cs: Cruce[]) => {
+    const m = mediana(cs.map((c) => c.cruzo - c.entro));
+    return m === null ? null : aMinutos(m);
+  };
+  const franjas = Array.from({ length: 24 / FRANJA }, (_, i) => {
+    const cs = suyos.filter((c) => Math.floor(horaDe(c.entro) / FRANJA) === i);
+    return { desde: i * FRANJA, hasta: (i + 1) * FRANJA, cruces: cs.length, minutos: cs.length < MIN_FRANJA ? null : tardo(cs) };
+  });
+  return { cruces: suyos.length, minutos: tardo(suyos), franjas };
+}

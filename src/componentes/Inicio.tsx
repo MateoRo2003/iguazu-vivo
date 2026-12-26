@@ -5,9 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { barrioDe, barrioPorId, conBarrio, type Barrio } from "@/lib/barrios";
 import type { Resultado } from "@/lib/buscar";
+import type { Extra } from "@/lib/extras";
 import { CAPAS_FORO, capaDe, contar, hayFiltro, pasa, resumen, SIN_FILTRO, type Filtro } from "@/lib/filtros";
 import { compartir } from "@/lib/cliente";
 import { distancia, type Punto } from "@/lib/geo";
+import { lugarPorId, LUGARES } from "@/lib/lugares";
 import { avisos as armarAvisos, titulo } from "@/lib/reportes";
 import type { EnMapa } from "@/lib/temas";
 import { duracion, plural, textoCompartir, tiempo } from "@/lib/textos";
@@ -15,13 +17,15 @@ import { conReciente, guardarRecientes, leerRecientes } from "@/lib/sugerencias"
 import { HORA, LISTA_TIPOS, MIN, TIPOS, type Estado, type Fila, type Sentido, type TipoReporte } from "@/lib/tipos";
 import { VER_TODO } from "./Barra";
 import { Buscador } from "./Buscador";
-import { Chips, Filtros } from "./Filtros";
+import { Capas, ListaBarrios, VerBarrio, VerSitio } from "./Curiosos";
+import { Chips, Filtros, Solapas } from "./Filtros";
 import { Guia } from "./Guia";
 import { Icono } from "./Icono";
 import { Sugerencias } from "./Sugerencias";
 import Mapa, { ADUANA, CENTRO, type Linea } from "./Mapa";
 import { Calle, Detalle, ElegirTipo, Lista, Lugar, Marcar, Titulo } from "./Panel";
 import { ComoFunciona, Puente, Tira } from "./Puente";
+import { useUbicacion } from "./ubicacion";
 
 /** Lo que este teléfono recuerda: su lugar en la fila, sus reportes y sus votos. */
 interface Propio {
@@ -49,8 +53,8 @@ function aPunto(t: string | null): Punto | null {
 
 const bordeDe = (b: Barrio) => b.borde.map(([x, y]): [number, number] => [y, x]);
 
-/** El filtro sigue puesto al volver del foro, y se pierde al cerrar la página. */
-const memoria = { filtro: SIN_FILTRO };
+/** El filtro y las capas siguen puestos al volver del foro, y se pierden al cerrar la página. */
+const memoria: { filtro: Filtro; extras: Extra[] } = { filtro: SIN_FILTRO, extras: [] };
 
 /**
  * Lo que muestra el panel vive en la dirección (?ver=…): así funciona el botón de volver del teléfono
@@ -112,12 +116,14 @@ export default function Inicio() {
   const { ver, tipo, id, en, revisar, ir, cerrar } = useVista();
   const { hoja, agarre } = useArrastre(cerrar);
   const mapaRef = useRef<L.Map | null>(null);
+  const { yo, pedir } = useUbicacion();
   const [estado, setEstado] = useState<Estado | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
   const [sinRed, setSinRed] = useState(false);
   const [propio, setPropio] = useState(leerPropio);
   const [centro, setCentro] = useState<Punto>(CENTRO);
   const [filtro, setFiltro] = useState<Filtro>(memoria.filtro);
+  const [extras, setExtras] = useState<Extra[]>(memoria.extras);
   const [foro, setForo] = useState<EnMapa[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -259,6 +265,17 @@ export default function Inicio() {
     memoria.filtro = f;
     setFiltro(f);
   }
+  function sumar(e: Extra[]) {
+    memoria.extras = e;
+    setExtras(e);
+  }
+  const barrioElegido = ver === "barrio" ? barrioPorId(id) : null;
+  const sitio = ver === "sitio" ? lugarPorId(id) : null;
+  // El que se está mirando se ve aunque su grupo no esté puesto
+  const sitios = useMemo(
+    () => LUGARES.filter((l) => l === sitio || (extras.includes(l.grupo) && (!filtro.barrio || l.barrio === filtro.barrio))),
+    [extras, sitio, filtro.barrio],
+  );
   const trazos = useMemo(() => {
     const t: Record<string, Linea> = {};
     for (const a of todos) {
@@ -285,16 +302,18 @@ export default function Inicio() {
     const tramos = ver === "calle" && id ? calles?.CALLES.get(id) : undefined;
     return tramos ? { nombre: id!, tramos, esquinas: calles!.esquinasDe(id!) } : null;
   }, [ver, id, calles]);
-  const encuadre = calle?.tramos ?? null;
+  const encuadre = useMemo(() => calle?.tramos ?? (barrioElegido && [bordeDe(barrioElegido)]), [calle, barrioElegido]);
+  const callesDelBarrio = useMemo(() => (barrioElegido && calles ? calles.callesEn(barrioElegido.borde) : null), [barrioElegido, calles]);
   const enCalle = useMemo(
     () => (calle ? todos.filter((a) => !TIPOS[a.tipo].porBarrio && calles!.cuadraDe(a.reportes[0], 30)?.calle === calle.nombre) : []),
     [calle, calles, todos],
   );
   const resaltado = useMemo(() => {
     if (calle) return { linea: calle.tramos };
+    if (barrioElegido) return { linea: bordeDe(barrioElegido), barrio: true };
     if (porBarrio) return foco?.barrio ? { linea: bordeDe(foco.barrio), barrio: true } : null;
     return foco?.cuadra ? { linea: foco.cuadra.puntos } : null;
-  }, [foco, porBarrio, calle]);
+  }, [foco, porBarrio, calle, barrioElegido]);
 
   /** Lo del foro que habla de la calle tocada, en cualquiera de sus cuadras. */
   const sobreEsto = useMemo(() => {
@@ -308,6 +327,7 @@ export default function Inicio() {
     ver === "puente" ? `${aTexto(ADUANA)},15`
     : lugar ? `${aTexto(lugar)},16`
     : marcando && aPunto(en) ? `${en},17`
+    : sitio ? `${aTexto(sitio)},16`
     : elegido ? `${aTexto(elegido.reportes[0])},${elegido.zona ? 14 : 16}`
     : null;
 
@@ -322,6 +342,7 @@ export default function Inicio() {
     guardarRecientes(conReciente(leerRecientes(), r));
     if (r.tipo === "calle") return ir({ ver: "calle", id: r.nombre });
     if (r.tipo === "esquina") return ir({ ver: "lugar", en: aTexto(r.punto) });
+    if (r.tipo === "sitio") return ir({ ver: "sitio", id: r.id });
     if (r.tipo === "puente") return ir({ ver: "puente" });
     // El barrio se suma a los problemas que ya estén filtrados
     filtrar(r.tipo === "barrio" ? { ...filtro, barrio: r.id } : { ...filtro, capas: [r.capa] });
@@ -334,18 +355,16 @@ export default function Inicio() {
   }
 
   function ubicarme() {
-    if (!navigator.geolocation) return avisar("Tu navegador no permite ver la ubicación.");
     avisar("Buscando dónde estás…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const p = { lat: coords.latitude, lng: coords.longitude };
-        if (calles && !calles.enIguazu(p)) return avisar("Parece que no estás en Puerto Iguazú. Tocá la calle en el mapa.");
-        setMensaje(null);
-        mapaRef.current?.setView([p.lat, p.lng], 17);
+    pedir({
+      listo(p) {
+        if (calles && !calles.enIguazu(p)) return avisar("Parece que no estás en Puerto Iguazú. Buscá la calle o tocala en el mapa.");
+        if (p.precision > 300) avisar("Tu ubicación es aproximada: estás en algún lugar del círculo azul.");
+        else setMensaje(null);
+        mapaRef.current?.setView([p.lat, p.lng], p.precision > 1000 ? 14 : p.precision > 300 ? 15 : 17);
       },
-      () => avisar("No pudimos ver tu ubicación. Tocá la calle en el mapa."),
-      { enableHighAccuracy: true, timeout: 10_000 },
-    );
+      fallo: (f) => avisar(f === "bloqueada" ? "La ubicación está bloqueada. Activala para esta página en los permisos del navegador." : "No pudimos ver tu ubicación. Fijate que esté prendida en el teléfono."),
+    });
   }
 
   async function confirmar(t: TipoReporte) {
@@ -374,6 +393,8 @@ export default function Inicio() {
   }
 
   const verAviso = (clave: string) => ver !== "marcar" && ir({ ver: "aviso", id: clave });
+  const verBarrio = (b: string) => ver !== "marcar" && ir({ ver: "barrio", id: b });
+  const verSitio = (s: string) => ver !== "marcar" && ir({ ver: "sitio", id: s });
   const lista = (conCierre: boolean) => (
     <Lista
       avisos={avisos} foro={publicaciones} filtro={resumen(filtro)} ahora={ahora} cargado={Boolean(estado)} onElegir={verAviso}
@@ -386,7 +407,9 @@ export default function Inicio() {
     <div className={`pantalla ver-${ver ?? "mapa"}`}>
       <Mapa
         mapaRef={mapaRef} avisos={enMapa} foro={publicaciones} barrio={barrioVisto} trazos={trazos} elegido={elegido?.clave ?? null} resaltado={resaltado}
-        marcando={marcando && TIPOS[marcando].icono} destino={destino} encuadre={encuadre} puente={cartelAduana}
+        marcando={marcando && TIPOS[marcando].icono} destino={destino} encuadre={encuadre} puente={cartelAduana} yo={yo}
+        verBarrios={extras.includes("barrios")} verTransito={extras.includes("transito")} sitios={sitios} sitio={sitio?.id ?? null}
+        onBarrio={verBarrio} onSitio={verSitio} onSinTransito={() => avisar("No se pudo cargar el tránsito. Probá de nuevo más tarde.")}
         cuadraEn={calles && ((p, m) => calles.cuadraDe(p, m)?.puntos ?? null)}
         onElegir={verAviso} onMover={setCentro} onTocar={tocar} onForo={(p) => ver !== "marcar" && ir({ ver: "lugar", en: aTexto(p) })} onAduana={() => ver !== "marcar" && ir({ ver: "puente" })}
       >
@@ -396,10 +419,10 @@ export default function Inicio() {
             <button className="abrir-buscador" onClick={() => ir({ ver: "buscar" })}><Icono n="buscar" /> Buscar calle, esquina o barrio</button>
             <button className="chip" onClick={() => ir({ ver: "filtros" })}><Icono n="filtros" /> Filtrar</button>
           </div>
-          <Chips filtro={filtro} cuentas={cuentas} onCambio={filtrar} />
+          <Chips filtro={filtro} cuentas={cuentas} extras={extras} onCambio={filtrar} onExtras={sumar} onCapas={() => ir({ ver: "capas" })} />
         </div>
-        <button className="ubicarme" aria-label="Ir a donde estoy" onClick={ubicarme}>
-          <Icono n="ubicar" />
+        <button className="ubicarme" onClick={ubicarme}>
+          <Icono n="ubicar" /> Dónde estoy
         </button>
         <div className="mensaje" role="status">{mensaje && <p>{mensaje}</p>}</div>
       </Mapa>
@@ -424,8 +447,25 @@ export default function Inicio() {
               donde={(porBarrio ? null : foco?.nombre) ?? (foco?.barrio ? conBarrio(foco.barrio) : null)}
               onUbicarme={ubicarme} onConfirmar={() => confirmar(tipo!)} onCerrar={cerrar}
             />
-          ) : ver === "filtros" ? (
-            <Filtros filtro={filtro} cuentas={cuentas} onCambio={filtrar} onCerrar={cerrar} />
+          ) : ver === "filtros" || ver === "capas" ? (
+            <>
+              <Solapas capas={ver === "capas"} onIr={(v) => ir({ ver: v })} onCerrar={cerrar} />
+              {ver === "capas" ? <Capas extras={extras} onCambio={sumar} onBarrios={() => ir({ ver: "barrios" })} onCerrar={cerrar} />
+              : <Filtros filtro={filtro} cuentas={cuentas} onCambio={filtrar} onCerrar={cerrar} />}
+            </>
+          ) : ver === "barrios" ? (
+            <ListaBarrios cuantos={cuentas.barrio} onElegir={verBarrio} onCerrar={cerrar} />
+          ) : barrioElegido ? (
+            <VerBarrio
+              barrio={barrioElegido} calles={callesDelBarrio} ahora={ahora} onAviso={verAviso} onSitio={verSitio} onCerrar={cerrar}
+              avisos={todos.filter((a) => a.reportes[0].barrio === barrioElegido.id)} posts={foro.filter((p) => p.lugar.barrio === barrioElegido.id)}
+              onSolo={() => {
+                filtrar({ barrio: barrioElegido.id, capas: [] });
+                cerrar();
+              }}
+            />
+          ) : sitio ? (
+            <VerSitio sitio={sitio} onAvisar={() => tocar(sitio, 60)} onBarrio={() => verBarrio(sitio.barrio!)} onCerrar={cerrar} />
           ) : ver === "buscar" ? (
             <>
               <Titulo onCerrar={cerrar}>Buscar en el mapa</Titulo>
@@ -446,12 +486,9 @@ export default function Inicio() {
               cerca={todos.filter((a) =>
                 TIPOS[a.tipo].porBarrio ? foco?.barrio && a.reportes[0].barrio === foco.barrio.id : distancia(a.reportes[0], lugar) < 80,
               )}
-              posts={sobreEsto} escribir={`/foro/nuevo?${new URLSearchParams({ en: aTexto(lugar) })}`}
+              posts={sobreEsto} escribir={`/foro/nuevo?${new URLSearchParams({ en: aTexto(lugar) })}`} corregir={`/sugerencias?${new URLSearchParams({ tema: "calle", en: aTexto(lugar) })}`}
               onAviso={verAviso} onElegir={(t) => marcar(t, lugar)} onCerrar={cerrar}
-              onBarrio={() => {
-                filtrar({ barrio: foco!.barrio!.id, capas: [] });
-                cerrar();
-              }}
+              onBarrio={() => verBarrio(foco!.barrio!.id)}
             />
           ) : elegido ? (
             <Detalle

@@ -15,6 +15,7 @@ export default function Mas() {
       <h1>Ayuda y cuenta</h1>
       <Link className="btn btn-principal btn-icono" href="/telefonos"><Icono n="telefono" /> Teléfonos útiles</Link>
       <Link className="btn btn-borde btn-icono" href="/reclamar"><Icono n="escribir" /> Hacer un reclamo</Link>
+      <Link className="btn btn-borde btn-icono" href="/sugerencias"><Icono n="idea" /> Mandar una sugerencia</Link>
       <h2>Tenela como app</h2>
       <Instalar />
       <h2>Qué pasa en Iguazú</h2>

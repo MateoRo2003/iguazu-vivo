@@ -5,10 +5,10 @@ import { Aviso } from "./aviso";
 import { barrioDe } from "./barrios";
 import { distancia, type Punto } from "./geo";
 import { enIguazu, lugarDe } from "./calles";
-import { anotar, anotarResuelto } from "./metricas";
+import { anotarAviso, anotarResuelto, anotarUso } from "./metricas";
 import { MAX_FILA, MIN_CRUCE, resumir, type Cruce } from "./puente";
 import { venceEn, vigentes, type ReporteGuardado, type Votos } from "./reportes";
-import { MIN, TIPOS, type Estado, type Fila, type Sentido, type TipoReporte } from "./tipos";
+import { DIA, MIN, TIPOS, type Estado, type Fila, type Sentido, type TipoReporte } from "./tipos";
 
 export interface Persona {
   /** Identificador al azar guardado en una cookie. */
@@ -86,6 +86,22 @@ export async function salirFila(db: Almacen, p: Persona) {
   await db.hdel(K.fila, p.dispositivo);
 }
 
+/** Los cruces guardados desde un momento, del más nuevo al más viejo. */
+export async function crucesDesde(db: Almacen, desde: number): Promise<Cruce[]> {
+  return (await db.lrange<Cruce>(K.cruces, 0, 2999)).filter((c) => c.cruzo >= desde);
+}
+
+// ===== Visitas y reclamos: solo se cuentan =====
+
+/** El navegador avisa una vez por día. No se guarda quién. Con el tope por red nadie infla los números. */
+export async function contarVisita(db: Almacen, red: string, instalada: boolean, ahora = Date.now()) {
+  if ((await db.contar(`limite:visita:${red}`, DIA / 1000)) <= 100) await anotarUso(db, "visita", instalada ? "app" : "web", ahora);
+}
+/** Un reclamo que la persona manda desde su correo o su WhatsApp. */
+export async function contarReclamo(db: Almacen, red: string, entidad: string, ahora = Date.now()) {
+  if ((await db.contar(`limite:reclamo-propio:${red}`, DIA / 1000)) <= 30) await anotarUso(db, "reclamo", entidad, ahora);
+}
+
 // ===== Reportes =====
 
 export type Resultado = { id: string; que: "nuevo" | "sumado" | "repetido" };
@@ -120,7 +136,7 @@ export async function reportar(db: Almacen, p: Persona, tipo: TipoReporte, punto
     creado: ahora,
     quien: p.dispositivo,
   };
-  await Promise.all([db.hset(K.reportes, nuevo.id, nuevo), anotar(db, "avisos", nuevo, ahora)]);
+  await Promise.all([db.hset(K.reportes, nuevo.id, nuevo), anotarAviso(db, nuevo, ahora)]);
   return { id: nuevo.id, que: "nuevo" };
 }
 
@@ -133,11 +149,11 @@ async function sumarVoto(db: Almacen, p: Persona, r: ReporteGuardado, voto: Voto
       db.hdel(K.reportes, r.id), // pero sí puede sacarlo
       db.hdel(K.votos, `${r.id}:si`, `${r.id}:no`, `${r.id}:vence`),
     ]);
-    if (sacado) await (ahora - r.creado < ARREPENTIRSE ? anotar(db, "avisos", r, r.creado, -1) : anotarResuelto(db, r, ahora));
+    if (sacado) await (ahora - r.creado < ARREPENTIRSE ? anotarAviso(db, r, r.creado, -1) : anotarResuelto(db, r, ahora));
     return true;
   }
   if (!(await db.sadd(`voto:${r.id}:${voto}`, p.dispositivo, 30 * 24 * 3600))) return false;
-  await db.hincrby(K.votos, `${r.id}:${voto}`, 1);
+  await Promise.all([db.hincrby(K.votos, `${r.id}:${voto}`, 1), anotarUso(db, "confirma", voto, ahora)]);
   if (voto === "si") await db.hset(K.votos, `${r.id}:vence`, Math.max(venceEn(r, votos), ahora + TIPOS[r.tipo].dura));
   return true;
 }

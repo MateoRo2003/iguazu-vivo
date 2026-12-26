@@ -18,11 +18,16 @@ export default function Terminos() {
         para decidir algo urgente. <strong>En una emergencia llamá al 911, al 107 (ambulancia) o al 100 (bomberos).</strong> En <Link href="/telefonos">Teléfonos útiles</Link> hay más.
       </p>
 
+      <p>
+        Los barrios y los lugares útiles salen de OpenStreetMap y pueden tener errores. Si ves uno, <Link href="/sugerencias">avisanos</Link>.
+      </p>
+
       <h2>Cómo se calcula el tiempo del puente</h2>
       <ul>
         <li>Tocá “Estoy en la fila” cuando frenás en la fila y “Ya crucé” cuando pasás el último control. Está pensado para autos.</li>
         <li>El número es el tiempo del medio entre los que cruzaron en los últimos 30 minutos.</li>
         <li>Si aparece con un signo “+”, todavía no cruzó nadie, pero hay gente que ya espera ese tiempo.</li>
+        <li>“Ver tránsito en Google Maps” abre el cálculo de Google, no el nuestro. Mide cómo se mueven los autos y puede no incluir los controles.</li>
         <li>Si vas manejando, no uses el teléfono: pedile a quien te acompaña.</li>
       </ul>
 
