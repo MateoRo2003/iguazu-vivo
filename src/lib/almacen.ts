@@ -107,7 +107,7 @@ export function memoria(): Almacen {
 
 const g = globalThis as unknown as { __almacenIguazu?: Almacen };
 
-/** La demostración nunca usa la base de verdad, aunque esté configurada. Los datos se cargan aparte, para no sumarle peso a la página real. */
+/** La demostración no toca los avisos, el puente ni el foro de verdad. Los datos se cargan aparte, para no sumarle peso a la página real. */
 function demostracion(): Almacen {
   const m = memoria();
   let lleno: Promise<Almacen> | undefined;
@@ -117,4 +117,7 @@ function demostracion(): Almacen {
   ) as unknown as Almacen;
 }
 
-export const db: Almacen = (DEMO ? null : redis()) ?? (g.__almacenIguazu ??= DEMO ? demostracion() : memoria());
+const real = redis();
+export const db: Almacen = (DEMO ? null : real) ?? (g.__almacenIguazu ??= DEMO ? demostracion() : memoria());
+/** Las noticias son reales también en la demostración: usan lo ya guardado, así no se les pide de más a los medios. */
+export const dbNoticias: Almacen = real ?? db;

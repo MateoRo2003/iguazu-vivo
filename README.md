@@ -29,3 +29,9 @@ La versión de prueba está en https://iguazu-en-vivo.vercel.app. Se publica sol
 - `src/datos/calles-trazadas.json`: las calles que sumamos a mano, para dibujarlas (el fondo de OpenStreetMap no las tiene). Ya están también en `calles-iguazu.json`; si se vuelve a generar ese archivo hay que agregarlas de nuevo, con sus esquinas.
 
 Mapa, calles y barrios: © colaboradores de OpenStreetMap, ODbL. Las calles agregadas se trazaron sobre imágenes de Esri (Esri, Vantor, Earthstar Geographics). Contains road detections from Microsoft, mined from Bing Maps imagery, licensed under ODbL.
+
+## Demostración
+
+Con `NEXT_PUBLIC_DEMO=si` la página se llena de datos de prueba, con un cartel fijo que lo dice. Las noticias siguen siendo reales. Los avisos, el puente y el foro de verdad no se tocan.
+
+En tu computadora: `npm run demo`. En Vercel va en el mismo proyecto; para volver a la página normal, borrar la variable y publicar de nuevo.

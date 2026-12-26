@@ -340,14 +340,6 @@ export async function noticias(db: Almacen, ahora = Date.now(), leer: Traer = tr
   };
 }
 
-/** La demostración muestra las noticias de la página real: así no se les pide dos veces lo mismo a los medios. */
-export async function noticiasDeLaReal(): Promise<Resultado> {
-  const r = await fetch(`${process.env.NOTICIAS_DE || "https://iguazu-en-vivo.vercel.app"}/api/noticias`, { next: { revalidate: 120 }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
-  if (!r?.ok) throw new Aviso("No pudimos traer las noticias. Probá de nuevo en un rato.", 503);
-  const { lista, videos }: { lista: Noticia[]; videos?: Noticia[] } = await r.json();
-  return { lista, videos: videos ?? [], falta: null };
-}
-
 // ===== Lo que hace quien administra =====
 
 export async function esconder(db: Almacen, u: Usuario, ids: string[], ahora = Date.now()) {
