@@ -25,13 +25,16 @@ export const TEMAS_NOTICIA = {
 } as const satisfies Record<string, { nombre: string; icono: NombreIcono }>;
 export type TemaNoticia = keyof typeof TEMAS_NOTICIA;
 
-/** Una nota tal como la contó un medio. Solo el titular: el texto y las fotos son de cada uno. */
+/** Una nota tal como la contó un medio. El texto no se copia; la foto y el video se cargan desde su página o su canal. */
 export interface Version {
   id: string;
   medio: Medio;
   titulo: string;
   link: string;
   fecha: number;
+  foto?: string;
+  /** De YouTube. */
+  video?: { id: string; vertical: boolean };
 }
 
 /** Una noticia, con todas las versiones que encontramos. La primera es la de quien publicó antes. */
@@ -45,6 +48,13 @@ export interface Escondida {
   titulo: string;
   medio: Medio;
   cuando: number;
+}
+
+/** Un video cada `cada` notas, para que no queden todos al final: se publican menos seguido. */
+export function intercalar(notas: Noticia[], videos: Noticia[], cada = 2): Noticia[] {
+  const v = [...videos];
+  const salida = notas.flatMap((n, i) => ((i + 1) % cada === 0 && v.length ? [n, v.shift()!] : [n]));
+  return [...salida, ...v];
 }
 
 /** Las de un medio, con su versión adelante. Sin medio, todas como vienen. */

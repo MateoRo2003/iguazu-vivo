@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         // OpenStreetMap pide el Referer para servir el mapa
         // Mientras es una prueba, que no salga en Google
-        ...(process.env.SITIO_ABIERTO === "si" ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
+        ...(process.env.SITIO_ABIERTO === "si" && process.env.NEXT_PUBLIC_DEMO !== "si" ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       ],
     },

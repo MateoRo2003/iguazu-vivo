@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { BotonGoogle } from "@/componentes/Sesion";
 import { usuarioActual } from "@/lib/auth";
 import { HAY_GOOGLE } from "@/lib/config";
+import { DEMO } from "@/lib/modo";
 
 export const metadata: Metadata = { title: "Entrar", robots: { index: false } };
 
@@ -28,7 +29,7 @@ export default async function Entrar({ searchParams }: PageProps<"/entrar">) {
       <p>Usamos tu cuenta de Google solo para frenar abusos. Los demás no ven tu nombre ni tu correo, aunque elijas un apodo.</p>
       <p className="nota">Al entrar aceptás las <Link href="/terminos">reglas</Link> y la <Link href="/privacidad">política de privacidad</Link>.</p>
       {error && <p className="error" role="alert">No se pudo entrar. Probá de nuevo.</p>}
-      {HAY_GOOGLE ? <BotonGoogle destino={destino} /> : <p className="caja">El ingreso con Google todavía no está configurado.</p>}
+      {HAY_GOOGLE ? <BotonGoogle destino={destino} /> : <p className="caja">{DEMO ? "Es una demostración: acá el foro es solo para leer." : "El ingreso con Google todavía no está configurado."}</p>}
     </div>
   );
 }

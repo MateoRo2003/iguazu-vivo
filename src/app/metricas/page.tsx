@@ -8,6 +8,7 @@ import { entidad } from "@/lib/entidades";
 import { cuentasForo } from "@/lib/foro";
 import { horaDe, inicioDe, PERIODOS, resumen, type Tramo } from "@/lib/metricas";
 import { historial, MIN_FRANJA } from "@/lib/puente";
+import { avisos } from "@/lib/reportes";
 import { TEMAS } from "@/lib/temas";
 import { duracion, mayuscula, plural, tiempo } from "@/lib/textos";
 import { MIN, TIPOS } from "@/lib/tipos";
@@ -105,7 +106,7 @@ export default async function Metricas({ searchParams }: { searchParams: Promise
 
       <h2>Ahora mismo</h2>
       <dl className="cifras">
-        <Cifra nombre="Avisos en el mapa">{e.reportes.length}</Cifra>
+        <Cifra nombre="Avisos en el mapa">{avisos(e.reportes).length}</Cifra>
         {puente.map((p) => <Cifra key={p.sentido} nombre={`Puente a${p.nombre.slice(1)}`}>{p.vivo ? `${p.vivo} min` : "Sin datos"}</Cifra>)}
         <Cifra nombre="Personas en la fila">{e.puente.ida.enFila + e.puente.vuelta.enFila}</Cifra>
       </dl>

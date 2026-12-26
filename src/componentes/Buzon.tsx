@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LARGO_BUZON as L, LISTA_TEMAS_BUZON, TEMAS_BUZON, type Sugerencia, type TemaBuzon } from "@/lib/buzon";
 import { pedir, textoError } from "@/lib/cliente";
+import { DEMO } from "@/lib/modo";
 import { Icono } from "./Icono";
 
 /** Para escribirle a quien administra la página. No hace falta cuenta. */
@@ -19,6 +20,7 @@ export function Buzon({ tema: temaInicial, donde: dondeInicial, mapa }: { tema: 
 
   async function mandar(e: React.FormEvent) {
     e.preventDefault();
+    if (DEMO) return setError("Es una demostración: desde acá no se mandan sugerencias.");
     if (!tema) return setError("Elegí de qué se trata.");
     setMandando(true);
     setError(null);

@@ -53,7 +53,8 @@ export default function Privacidad() {
 
       <h2>Servicios que usa la página</h2>
       <p>
-        El mapa se carga desde los servidores de OpenStreetMap, que ven tu dirección IP como cualquier página que visitás. Si prendés la capa “Tránsito”, también la ve TomTom, que hace esos datos. La página está
+        El mapa se carga desde los servidores de OpenStreetMap, que ven tu dirección IP como cualquier página que visitás. Si prendés la capa “Tránsito”, también la ve TomTom, que hace esos datos. En <Link href="/noticias">Noticias</Link>, las fotos
+        se cargan desde la página de cada medio y los videos desde YouTube, que también ven tu dirección IP. YouTube puede guardar datos en tu navegador cuando un video se reproduce. La página está
         alojada en Vercel y los datos en Upstash.
       </p>
 

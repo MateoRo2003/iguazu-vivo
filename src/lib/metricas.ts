@@ -16,16 +16,16 @@ const CASOS_A_MOSTRAR = 40;
 
 /** Día de Argentina (UTC-3 todo el año). */
 export const diaDe = (t: number) => new Date(t - 3 * HORA).toISOString().slice(0, 10);
-const delMes = (dia: string) => `metricas:${dia.slice(0, 7)}`;
+export const metricasDelMes = (dia: string) => `metricas:${dia.slice(0, 7)}`;
 
 export async function anotar(db: Almacen, que: Cuenta, r: { tipo: TipoReporte; barrio: string | null }, cuando: number, n = 1) {
   const dia = diaDe(cuando);
-  await db.hincrby(delMes(dia), [dia, r.tipo, r.barrio ?? "", que].join("|"), n);
+  await db.hincrby(metricasDelMes(dia), [dia, r.tipo, r.barrio ?? "", que].join("|"), n);
 }
 
 /** Lo que no es de un problema en particular. Va por día, sin nada de quién fue. `detalle`: la hora, la entidad o si usa la app instalada. */
 export type Uso = "hora" | "confirma" | "reclamo" | "visita";
-const usoDelMes = (dia: string) => `uso:${dia.slice(0, 7)}`;
+export const usoDelMes = (dia: string) => `uso:${dia.slice(0, 7)}`;
 export async function anotarUso(db: Almacen, que: Uso, detalle: string, cuando: number, n = 1) {
   const dia = diaDe(cuando);
   await db.hincrby(usoDelMes(dia), [dia, que, detalle].join("|"), n);
@@ -70,7 +70,7 @@ export async function resumen(db: Almacen, dias: Periodo, ahora = Date.now()): P
   const lista = doble.slice(dias);
   const leer = (clave: (dia: string) => string) => Promise.all([...new Set(doble.map(clave))].map((m) => db.hgetall<number>(m)));
   const [meses, usos, casos] = await Promise.all([
-    leer(delMes),
+    leer(metricasDelMes),
     leer(usoDelMes),
     db.lrange<Caso>(CASOS, 0, CASOS_A_MOSTRAR - 1),
   ]);

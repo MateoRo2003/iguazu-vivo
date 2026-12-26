@@ -25,7 +25,7 @@ export default function Terminos() {
       <h2>Noticias</h2>
       <ul>
         <li>En <Link href="/noticias">Noticias</Link> se ven los titulares que publican los medios de Iguazú y la Municipalidad, con el link a cada nota. No las escribimos ni las revisamos: lo que dicen es de cada medio.</li>
-        <li>No copiamos los textos ni las fotos.</li>
+        <li>No copiamos los textos. Las fotos se muestran desde la página de cada medio y los videos desde su canal de YouTube.</li>
         <li>Tratamos de no mostrar policiales ni accidentes. Se eligen por palabras y alguna se puede escapar.</li>
         <li>Si sos de un medio y no querés aparecer, o ves una noticia que te perjudica, escribinos desde <Link href="/contacto">Contacto</Link>.</li>
       </ul>

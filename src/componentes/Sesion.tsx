@@ -4,13 +4,14 @@ import Link from "next/link";
 import { signIn, signOut } from "next-auth/react";
 import { useState } from "react";
 import { pedir, textoError, useYo } from "@/lib/cliente";
+import { DEMO } from "@/lib/modo";
 import { LARGO, type Yo } from "@/lib/temas";
 
 export const BotonGoogle = ({ destino }: { destino: string }) => (
   <button className="btn btn-principal" onClick={() => signIn("google", { callbackUrl: destino })}>Entrar con Google</button>
 );
 
-export const PedirEntrar = ({ volver, para }: { volver: string; para: string }) => (
+export const PedirEntrar = ({ volver, para }: { volver: string; para: string }) => DEMO ? <p className="caja">Es una demostración: acá el foro es solo para leer.</p> : (
   <p className="caja">
     Para leer no hace falta cuenta. Para {para} tenés que entrar con Google. Los demás no ven tu nombre ni tu correo.{" "}
     <Link href={`/entrar?callbackUrl=${encodeURIComponent(volver)}`}>Entrar</Link>

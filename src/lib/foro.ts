@@ -209,6 +209,7 @@ export async function publicar(
   u: Usuario,
   d: { tema: Tema; clase?: string; titulo: string; texto: string; anonimo: boolean; en?: Donde; fotos?: string[]; telefono?: string },
   ahora = Date.now(),
+  id: string = crypto.randomUUID(),
 ): Promise<{ id: string; enRevision: boolean }> {
   const lugar = d.en ? lugarForo(d.en) : null;
   const clases = clasesDe(d.tema);
@@ -220,7 +221,6 @@ export async function publicar(
   await puedeEscribir(db, u, "posts");
   const nuevo = !u.admin && ((await db.hget<number>(K.aprobados, u.id)) ?? 0) < POSTS_A_REVISAR;
   const enRevision = nuevo || pideRevision(`${d.titulo}\n${d.texto}`);
-  const id = crypto.randomUUID();
   const fotos = await Promise.all((d.fotos ?? []).map(preparar));
   const post: PostGuardado = {
     id, tema: d.tema, clase, titulo: d.titulo, texto: d.texto, autor, creado: ahora, lugar, resuelto: false, contacto: Boolean(telefono), de: u.id,

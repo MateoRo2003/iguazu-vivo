@@ -27,6 +27,10 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 
 footer nav { display: flex; gap: 14px; }
 footer a { color: inherit; padding: 4px 0; }
 
+/* Cartel de la página de demostración: siempre a la vista */
+body:has(.demo) { --demo: 30px; }
+.demo { position: sticky; top: 0; z-index: 1600; flex: none; height: var(--demo); display: grid; place-items: center; background: var(--luz); color: var(--tinta); font-size: .86rem; font-weight: 800; }
+
 /* ===== Botones ===== */
 .btn { min-height: 46px; padding: 10px 18px; border-radius: 10px; border: 2px solid transparent; font-weight: 700; flex: 1 1 auto; text-align: center; }
 .btn-principal { background: var(--tierra); color: #fff; }
@@ -79,7 +83,7 @@ body:has(.pantalla), body:has(.noticias) { height: 100dvh; overflow: hidden; ove
 .trazo { stroke: var(--color); stroke-width: 9; stroke-opacity: .75; }
 .zona { stroke: var(--color); fill: var(--color); fill-opacity: .35; }
 
-.arriba { position: absolute; inset: 0 0 auto; z-index: 1000; display: grid; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 0 0; pointer-events: none; }
+.arriba { position: absolute; inset: 0 0 auto; z-index: 1000; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 0 0; pointer-events: none; }
 .arriba > * { pointer-events: auto; }
 .tira { margin: 0 8px; min-height: 58px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; text-align: left; color: #fff; background: var(--cartel); border: 0; border-radius: 14px; box-shadow: inset 0 0 0 3px var(--cartel), inset 0 0 0 4.5px #fff, 0 2px 10px rgb(0 0 0 / .25); }
 .tira .ico:first-child { width: 30px; height: 30px; }
@@ -244,7 +248,7 @@ a.tipo { color: inherit; text-decoration: none; }
   body:has(.pantalla) header, body:has(.noticias) header { padding: 0; }
   .pantalla:not(.ver-puente) .cartel, .pantalla:not(.ver-mapa) .arriba, .ver-marcar .ubicarme { display: none; }
   /* Pantalla entera: el teclado del teléfono tapa lo que está abajo */
-  .ver-buscar .hoja { position: fixed; inset: 0 0 calc(var(--barra) + env(safe-area-inset-bottom)); z-index: 1200; margin: 0; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
+  .ver-buscar .hoja { position: fixed; inset: var(--demo, 0px) 0 calc(var(--barra) + env(safe-area-inset-bottom)); z-index: 1200; margin: 0; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
   header { padding-top: calc(10px + env(safe-area-inset-top)); }
 }
 @media (min-width: 860px) {
@@ -274,6 +278,21 @@ a.tipo { color: inherit; text-decoration: none; }
 .cinta:focus-visible { outline-offset: -3px; }
 .noticia { position: relative; isolation: isolate; overflow: hidden; min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 60px 20px 24px; color: #fff; background: var(--fondo); }
 .noticia h2 { font-size: clamp(1.6rem, 7.2vw, 2.2rem); font-weight: 900; line-height: 1.12; letter-spacing: -.02em; overflow-wrap: break-word; }
+/* La foto ocupa lo que deja libre el texto */
+.noticia:has(.noticia-media) { padding-top: 0; justify-content: flex-start; }
+.noticia-media { flex: 1 0 150px; min-height: 0; position: relative; margin: 0 -20px; background: #000; }
+.noticia-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.noticia-media iframe { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; border: 0; }
+.con-video .noticia-media { flex-basis: 200px; }
+.con-video { gap: 10px; padding-bottom: 16px; }
+/* Va en el mismo renglón que el tema, a la derecha */
+.noticia-media { overflow: hidden; }
+.apaisado img { filter: blur(22px) brightness(.55); scale: 1.2; }
+.apaisado iframe { height: auto; aspect-ratio: 16 / 9; }
+.noticia-sonido { position: relative; z-index: 1; align-self: flex-end; margin-bottom: -46px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 20px; background: rgb(0 0 0 / .3); font-size: .9rem; font-weight: 700; }
+.noticia-media ~ h2 { font-size: clamp(1.3rem, 5.8vw, 1.7rem); }
+.con-video .noticia-media ~ h2 { font-size: 1.2rem; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.con-video .noticia-tema { min-height: 40px; }
 .noticia-tema { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .noticia-fondo { position: absolute; z-index: -1; top: 4%; right: -12%; opacity: .16; }
 .noticia-fondo .ico { display: block; width: min(76vw, 340px); height: min(76vw, 340px); stroke-width: 1.2; }
@@ -285,7 +304,8 @@ a.tipo { color: inherit; text-decoration: none; }
 .versiones ul { list-style: none; display: grid; gap: 8px; }
 .versiones a { display: grid; gap: 2px; padding: 10px 14px; border-radius: 10px; background: rgb(0 0 0 / .24); color: #fff; font-size: .95rem; line-height: 1.3; text-decoration: none; }
 .versiones a:hover { background: rgb(0 0 0 / .4); }
-.noticia-esconder { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 20px; background: rgb(0 0 0 / .4); font-size: .85rem; font-weight: 700; }
+.noticia .btn-icono { padding-inline: 12px; }
+.noticia .esconder { flex: 0 0 auto; min-width: 50px; }
 .de-clima { --fondo: #235789; } .de-servicios { --fondo: #7a4b00; } .de-frontera { --fondo: var(--cartel); }
 .de-deportes { --fondo: #5b3a8c; } .de-salud { --fondo: #9c2c4a; } .de-educacion { --fondo: #3d4f9f; }
 .de-cultura { --fondo: #8a3a78; } .de-turismo { --fondo: #0f5f66; } .de-ciudad { --fondo: #463d36; }

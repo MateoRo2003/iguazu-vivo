@@ -5,6 +5,7 @@ import type { Almacen } from "./almacen";
 import { barrioPorId, conBarrio } from "./barrios";
 import { entidadDe, type IdEntidad } from "./entidades";
 import { anotar, CASOS } from "./metricas";
+import { DEMO } from "./modo";
 import { ASUNTOS, enMapa, type Asunto } from "./reclamos";
 import { DIA, HORA, TIPOS, type Reporte, type TipoReporte } from "./tipos";
 
@@ -13,7 +14,7 @@ export const PARA_ESCRIBIR = 3;
 /** Un corte que sigue se vuelve a avisar recién después de esto. Lo demás se avisa una sola vez. */
 const REPETIR = 12 * HORA;
 const CORREOS_POR_DIA = 20;
-const AVISADOS = "avisados";
+export const AVISADOS = "avisados";
 
 export type Salida = "enviado" | "fallo" | "tope" | "sin-correo" | "apagado";
 export interface Caso {
@@ -95,7 +96,7 @@ function correosDe(_: IdEntidad, asunto: Asunto): string[] {
   return correo ? [process.env.CORREO_PRUEBA || correo] : [];
 }
 
-export const encendido = () => process.env.AVISOS_ACTIVOS === "si" && Boolean(process.env.RESEND_API_KEY && process.env.AVISOS_DESDE);
+export const encendido = () => !DEMO && process.env.AVISOS_ACTIVOS === "si" && Boolean(process.env.RESEND_API_KEY && process.env.AVISOS_DESDE);
 
 async function porResend({ para, asunto, texto, responder }: Correo) {
   const contacto = responder ?? process.env.NEXT_PUBLIC_CORREO_CONTACTO;

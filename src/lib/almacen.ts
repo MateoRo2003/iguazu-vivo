@@ -1,6 +1,7 @@
 // Guardado: Upstash Redis en producción, memoria en desarrollo (se pierde al reiniciar).
 
 import { Redis } from "@upstash/redis";
+import { DEMO } from "./modo";
 
 export interface Almacen {
   hgetall<T>(clave: string): Promise<Record<string, T>>;
@@ -105,4 +106,15 @@ export function memoria(): Almacen {
 }
 
 const g = globalThis as unknown as { __almacenIguazu?: Almacen };
-export const db: Almacen = redis() ?? (g.__almacenIguazu ??= memoria());
+
+/** La demostración nunca usa la base de verdad, aunque esté configurada. Los datos se cargan aparte, para no sumarle peso a la página real. */
+function demostracion(): Almacen {
+  const m = memoria();
+  let lleno: Promise<Almacen> | undefined;
+  const con = () => (lleno ??= import("./demo").then((d) => d.llenarSolo(m)));
+  return Object.fromEntries(
+    Object.keys(m).map((k) => [k, async (...datos: unknown[]) => ((await con()) as unknown as Record<string, (...d: unknown[]) => unknown>)[k](...datos)]),
+  ) as unknown as Almacen;
+}
+
+export const db: Almacen = (DEMO ? null : redis()) ?? (g.__almacenIguazu ??= DEMO ? demostracion() : memoria());

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { memoria, type Almacen } from "../src/lib/almacen";
-import { actualizar, CANALES, esconder, escondidas, juntar, leerCanal, mostrarDeNuevo, noticias, sirve, temaDe, type Nota } from "../src/lib/noticias";
+import { actualizar, CANALES, completarFotos, esconder, escondidas, fotoDePagina, juntar, leerCanal, leerVideos, mostrarDeNuevo, noticias, sirve, temaDe, type Nota } from "../src/lib/noticias";
 import { DIA, HORA, MIN } from "../src/lib/tipos";
-import { porMedio, type Medio } from "../src/lib/titulares";
+import { intercalar, porMedio, type Medio, type Noticia } from "../src/lib/titulares";
 
 const T = Date.parse("2026-12-26T20:00:00Z");
 const nota = (titulo: string, medio: Medio = "voz", categorias: string[] = [], fecha = T - HORA): Nota => ({ id: `${medio}-${titulo}`, medio, titulo, link: "https://x", fecha, categorias });
@@ -73,10 +73,11 @@ describe("juntar", () => {
 
 describe("guardar", () => {
   let db: Almacen;
-  let pedidos: Medio[];
-  const leer = async (m: Medio) => {
-    pedidos.push(m);
-    if (m !== "voz") throw new Error("caído");
+  let pedidos: string[];
+  const leer = async (url: string) => {
+    pedidos.push(url);
+    if (url === `${VOZ}feria`) return `<h1>Feria</h1><img class="wp-image-1" src="https://media.lavozdecataratas.com/a.jpg">`;
+    if (url !== CANALES.voz.url) throw new Error("caído");
     return canal(item("Feria en la plaza", `${VOZ}feria`));
   };
   beforeEach(() => {
@@ -84,9 +85,8 @@ describe("guardar", () => {
     pedidos = [];
   });
   it("la primera vez espera, y un medio caído no frena a los demás", async () => {
-    const { lista, falta } = await noticias(db, T, leer);
+    const { lista } = await noticias(db, T, leer);
     expect(lista.map((n) => n.versiones[0].titulo)).toEqual(["Feria en la plaza"]);
-    expect(falta).toBeNull();
     expect(pedidos).toHaveLength(5);
   });
   it("no vuelve a preguntar antes de tiempo, ni siquiera si falló", async () => {
@@ -94,6 +94,15 @@ describe("guardar", () => {
     await actualizar(db, T + MIN, leer);
     expect(pedidos).toHaveLength(5);
     expect(CANALES.cvi.cada).toBeGreaterThanOrEqual(HORA);
+  });
+  it("busca la foto en la nota una sola vez, después de responder", async () => {
+    const { lista, falta } = await noticias(db, T, leer);
+    expect(lista[0].versiones[0].foto).toBeUndefined();
+    await falta!();
+    const despues = await noticias(db, T + MIN, leer);
+    expect(despues.lista[0].versiones[0].foto).toBe("https://media.lavozdecataratas.com/a.jpg");
+    await completarFotos(db, T + HORA, leer);
+    expect(pedidos.filter((p) => p === `${VOZ}feria`)).toHaveLength(1);
   });
   it("si no hay nada guardado, avisa en vez de mostrar una lista vacía", async () => {
     await expect(noticias(db, T, async () => { throw new Error("caído"); })).rejects.toThrow("Todavía no pudimos");
@@ -110,5 +119,42 @@ describe("guardar", () => {
     expect(await escondidas(db, admin, T)).toMatchObject([{ id, titulo: "Feria en la plaza" }]);
     await mostrarDeNuevo(db, admin, id);
     expect((await noticias(db, T, leer)).lista).toHaveLength(1);
+  });
+});
+
+describe("fotos y videos", () => {
+  it("elige un tamaño razonable, y solo si la foto es del medio", () => {
+    const img = `<img class="wp-post-image" src="${VOZ}g.png" srcset="${VOZ}ch.png 300w, ${VOZ}me.png 768w, ${VOZ}g.png 2048w">`;
+    expect(fotoDePagina(img, "voz")).toBe(`${VOZ}me.png`);
+    expect(fotoDePagina(`<meta property="og:image" content="https://otro.com/a.jpg">`, "voz")).toBeUndefined();
+    expect(fotoDePagina(`<meta property="og:image" content="${VOZ}logo.svg">`, "voz")).toBeUndefined();
+  });
+  it("no toma las fotos de la Municipalidad, que las bloquea", () => {
+    const i = item("Hola", "https://www.iguazu.gob.ar/n").replace("No se guarda", '<img src="https://www.iguazu.gob.ar/f.jpg">');
+    expect(leerCanal(canal(i), "muni", T)[0].foto).toBeUndefined();
+  });
+  it("toma la foto que viene en el canal", () => {
+    const i = item("Hola", `${VOZ}n`).replace("No se guarda", `<img src="${VOZ}f.jpg">`);
+    expect(leerCanal(canal(i), "voz", T)[0].foto).toBe(`${VOZ}f.jpg`);
+  });
+  it("lee los videos de la API, y saltea los privados", () => {
+    const video = (id: string, videoPublishedAt?: string) => ({ snippet: { title: "Carpinchos en el Paraná #Shorts" }, contentDetails: { videoId: id, videoPublishedAt } });
+    const json = JSON.stringify({ items: [video("-FxJ7MwaVXU", new Date(T - DIA).toISOString()), video("mTr61pgwz2g")] });
+    const [a, ...resto] = leerVideos(json, "ahora", true, T);
+    expect(resto).toEqual([]);
+    expect(a).toMatchObject({ titulo: "Carpinchos en el Paraná", fecha: T - DIA, link: "https://www.youtube.com/shorts/-FxJ7MwaVXU", video: { id: "-FxJ7MwaVXU", vertical: true } });
+    expect(() => leerVideos(JSON.stringify({ items: [video('"><script>', "2026-12-01T00:00:00Z")] }), "ahora", true, T)).toThrow();
+  });
+  it("sin clave de YouTube muestra los elegidos a mano, hasta que quedan viejos", async () => {
+    const db = memoria();
+    const leer = async () => canal();
+    expect((await noticias(db, T, leer)).videos.length).toBeGreaterThan(3);
+    expect((await noticias(db, T + 60 * DIA, leer)).videos).toEqual([]);
+  });
+  it("reparte los videos entre las notas", () => {
+    const n = (id: string) => ({ tema: "ciudad", versiones: [{ id }] }) as unknown as Noticia;
+    const ids = (l: Noticia[]) => l.map((x) => x.versiones[0].id).join("");
+    expect(ids(intercalar(["a", "b", "c", "d", "e"].map(n), ["1", "2", "3"].map(n)))).toBe("ab1cd2e3");
+    expect(ids(intercalar([], [n("1")]))).toBe("1");
   });
 });

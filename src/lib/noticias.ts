@@ -1,14 +1,23 @@
 // Trae los titulares de los medios locales por RSS, el canal que cada uno publica para eso.
-// Se guarda solo el titular, el link, la hora y las categorías. Nunca el texto ni las fotos.
+// Se guarda el titular, el link, la hora, las categorías y la dirección de la foto. Nunca el texto ni la foto en sí.
+// Los videos salen de los canales de YouTube de los medios, por su API, y se ven con el reproductor de YouTube.
 
 import { createHash } from "node:crypto";
+import { z } from "zod";
+import MUESTRA from "@/datos/videos-noticias.json";
 import type { Almacen } from "./almacen";
 import { Aviso } from "./aviso";
 import { exigirAdmin, type Usuario } from "./foro";
 import { DIA, HORA, MIN } from "./tipos";
 import { LISTA_MEDIOS, type Escondida, type Medio, type Noticia, type TemaNoticia, type Version } from "./titulares";
 
-const K = { notas: "noticias", escondidas: "noticias:escondidas", turno: (m: Medio) => `noticias:turno:${m}` };
+const K = {
+  notas: "noticias",
+  escondidas: "noticias:escondidas",
+  /** Las fotos que hubo que buscar en la página de la nota. */
+  fotos: "noticias:fotos",
+  turno: (f: string) => `noticias:turno:${f}`,
+};
 
 interface Canal {
   url: string;
@@ -26,6 +35,25 @@ export const CANALES: Record<Medio, Canal> = {
   // Publica poco: con una semana quedaría vacío
   muni: { url: "https://www.iguazu.gob.ar/feed/", cada: HORA, dura: 45 * DIA },
 };
+
+/** Clave de la API de YouTube. Sin ella se ven los videos de `videos-noticias.json`, elegidos a mano. */
+const CLAVE_YOUTUBE = process.env.YOUTUBE_API_KEY || null;
+/** Los que suben videos seguido. El código es el de su canal, sin "UC". */
+const YOUTUBE: Partial<Record<Medio, string>> = { cvi: "JiM_c6nU_ry6xP1j65wdcA", ahora: "ELYGR926Fb3zje5HbEl8Nw" };
+const YT = { cada: HORA, dura: 30 * DIA, max: 10 };
+
+/**
+ * De qué medios se muestran las fotos, y cuántas páginas se abren por turno para buscarlas cuando no vienen en el canal.
+ * Si un medio no quiere, se saca de acá. La Municipalidad no está: bloquea que sus fotos se vean desde otra página.
+ */
+const FOTOS: Partial<Record<Medio, { porTurno: number; turno: number }>> = {
+  voz: { porTurno: 5, turno: 3 * MIN },
+  actualizate: { porTurno: 5, turno: 3 * MIN },
+  ahora: { porTurno: 5, turno: 3 * MIN },
+  // Con el canal suma 3 consultas por hora, lo que permite
+  cvi: { porTurno: 1, turno: 31 * MIN },
+};
+
 const MAX_POR_MEDIO = 80;
 const MAX_LARGO = 4_000_000;
 /** Si lo guardado es más viejo que esto, se espera a traer lo nuevo antes de mostrar. */
@@ -50,11 +78,33 @@ const decodificar = (t: string) =>
 const limpio = (t: string) => decodificar(t.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
 const partes = (xml: string, k: string) => [...xml.matchAll(new RegExp(`<${k}(?:\\s[^>]*)?>([\\s\\S]*?)</${k}>`, "g"))].map((m) => limpio(m[1]));
 
-/** Dirección de la nota, solo si es del mismo medio. */
+/** Una dirección, solo si es del mismo medio. */
 function enlace(t: string, medio: Medio): URL | null {
-  const raiz = (h: string) => h.replace(/^www\./, "");
+  const casa = new URL(CANALES[medio].url).hostname.replace(/^www\./, "");
   const u = URL.parse(t);
-  return u?.protocol === "https:" && raiz(u.hostname) === raiz(new URL(CANALES[medio].url).hostname) ? u : null;
+  return u?.protocol === "https:" && (u.hostname === casa || u.hostname.endsWith(`.${casa}`)) ? u : null;
+}
+
+/** De todos los tamaños de una imagen, uno que se vea bien en un teléfono sin pesar de más. */
+function fotoDe(img: string, medio: Medio): string | null {
+  const atributo = (k: string) => decodificar(img.match(new RegExp(`\\s${k}=["']([^"']+)`))?.[1] ?? "");
+  const tamanos = (atributo("srcset") || atributo("data-srcset")).split(/,\s+/).map((x) => x.trim().split(/\s+/))
+    .map(([u, w]) => ({ u, w: parseInt(w ?? "") || 0 })).filter((x) => x.w).sort((a, b) => a.w - b.w);
+  const elegida = (tamanos.find((x) => x.w >= 700) ?? tamanos.at(-1))?.u ?? [atributo("src"), atributo("data-src")].find((x) => x.startsWith("https:"));
+  const u = elegida ? enlace(elegida, medio) : null;
+  return u && /\.(?:jpe?g|png|webp|avif)$/i.test(u.pathname) ? u.href : null;
+}
+const fotoEntre = (imgs: string[], medio: Medio) => imgs.map((i) => fotoDe(i, medio)).find(Boolean) ?? undefined;
+const IMG = /<img\s[^>]*>/g;
+
+/** La foto principal de la página de una nota. */
+export function fotoDePagina(html: string, medio: Medio): string | undefined {
+  const og = html.match(/<meta[^>]+property=["']og:image["'][^>]*>/)?.[0].match(/content=["']([^"']+)/)?.[1];
+  const deOg = og && fotoEntre([`<img src="${og}">`], medio);
+  if (deOg) return deOg;
+  const principal = (html.match(IMG) ?? []).filter((i) => /wp-post-image/.test(i));
+  const cuerpo = (html.slice(Math.max(0, html.indexOf("<h1"))).match(IMG) ?? []).filter((i) => /attachment-(?:large|full)|wp-image-/.test(i));
+  return fotoEntre([...principal.slice(0, 1), ...cuerpo], medio);
 }
 
 export function leerCanal(xml: string, medio: Medio, ahora: number): Nota[] {
@@ -65,19 +115,38 @@ export function leerCanal(xml: string, medio: Medio, ahora: number): Nota[] {
     if (!titulo || !u || Number.isNaN(fecha)) return [];
     const id = createHash("sha256").update(u.origin + u.pathname).digest("hex").slice(0, 16);
     const categorias = partes(item, "category").filter(Boolean).slice(0, 12).map((c) => c.slice(0, 40));
-    return [{ id, medio, titulo: titulo.slice(0, 220), link: u.href, fecha: Math.min(fecha, ahora), categorias }];
+    const foto = FOTOS[medio] && fotoEntre(item.match(IMG) ?? [], medio);
+    return [{ id, medio, titulo: titulo.slice(0, 220), link: u.href, fecha: Math.min(fecha, ahora), categorias, ...(foto && { foto }) }];
   });
 }
 
-async function traer(medio: Medio): Promise<string> {
-  const r = await fetch(CANALES[medio].url, {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; lector-rss/1.0)", Accept: "application/rss+xml, application/xml;q=0.9" },
+const notaDeVideo = (medio: Medio, id: string, titulo: string, fecha: number, vertical: boolean): Nota => ({
+  // La etiqueta es para YouTube, no para leer
+  id: `yt-${id}`, medio, titulo: titulo.replace(/\s*#shorts?\b/gi, "").trim().slice(0, 220), fecha, categorias: [], video: { id, vertical },
+  link: `https://www.youtube.com/${vertical ? "shorts/" : "watch?v="}${id}`,
+});
+
+const Lista = z.object({
+  items: z.array(z.object({
+    snippet: z.object({ title: z.string() }),
+    contentDetails: z.object({ videoId: z.string().regex(/^[\w-]{11}$/), videoPublishedAt: z.iso.datetime().optional() }),
+  })),
+});
+/** Una lista de videos, como la da la API de YouTube. Los privados y borrados vienen sin fecha. */
+// Un corto de más de un minuto puede venir en la lista de los comunes: se reconoce por la etiqueta
+export const leerVideos = (json: string, medio: Medio, vertical: boolean, ahora: number): Nota[] =>
+  Lista.parse(JSON.parse(json)).items.flatMap(({ snippet, contentDetails: c }) =>
+    c.videoPublishedAt ? [notaDeVideo(medio, c.videoId, snippet.title, Math.min(Date.parse(c.videoPublishedAt), ahora), vertical || /#shorts?\b/i.test(snippet.title))] : []);
+
+async function traer(url: string, clave?: string): Promise<string> {
+  const r = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; lector-rss/1.0)", Accept: "application/rss+xml, application/xml;q=0.9, text/html;q=0.8", ...(clave && { "X-Goog-Api-Key": clave }) },
     signal: AbortSignal.timeout(8000),
     cache: "no-store",
   });
-  if (!r.ok) throw new Error(`${medio}: respondió ${r.status}`);
+  if (!r.ok) throw new Error(`respondió ${r.status}`);
   const t = await r.text();
-  if (t.length > MAX_LARGO) throw new Error(`${medio}: el canal es demasiado grande`);
+  if (t.length > MAX_LARGO) throw new Error("es demasiado grande");
   return t;
 }
 
@@ -149,6 +218,8 @@ export function mismaNoticia(a: Nota, b: Nota): boolean {
   return c >= 3 && c / chico >= 0.6;
 }
 
+const paraMostrar = ({ id, medio, titulo, link, fecha, foto, video }: Nota): Version => ({ id, medio, titulo, link, fecha, foto, video });
+
 /** De lo más nuevo a lo más viejo. En cada una, primero la versión que salió antes. */
 export function juntar(notas: Nota[]): Noticia[] {
   const grupos: Nota[][] = [];
@@ -158,58 +229,130 @@ export function juntar(notas: Nota[]): Noticia[] {
     else grupos.push([n]);
   }
   return grupos
-    .map((g) => ({ tema: temaDe(g[0]), versiones: g.map(({ id, medio, titulo, link, fecha }) => ({ id, medio, titulo, link, fecha })) }))
+    .map((g) => ({ tema: temaDe(g[0]), versiones: g.map(paraMostrar) }))
     .sort((a, b) => b.versiones[0].fecha - a.versiones[0].fecha);
 }
 
 // ===== Guardar y mostrar =====
 
-type Traer = (m: Medio) => Promise<string>;
-type Todo = Partial<Record<Medio, Guardado>>;
+type Traer = (url: string, clave?: string) => Promise<string>;
+type Todo = Record<string, Guardado>;
 
-/** Consulta los medios a los que ya les toca. El turno evita que dos visitas pregunten a la vez. */
+interface Fuente {
+  clave: string;
+  medio: Medio;
+  cada: number;
+  dura: number;
+  max: number;
+  leer(traer: Traer, ahora: number): Promise<Nota[]>;
+}
+const FUENTES: Fuente[] = [
+  ...LISTA_MEDIOS.map((medio): Fuente => ({
+    clave: medio, medio, max: MAX_POR_MEDIO, cada: CANALES[medio].cada, dura: CANALES[medio].dura,
+    leer: async (traer, ahora) => leerCanal(await traer(CANALES[medio].url), medio, ahora),
+  })),
+  ...(CLAVE_YOUTUBE ? Object.entries(YOUTUBE) as [Medio, string][] : []).map(([medio, canal]): Fuente => ({
+    ...YT, clave: `yt-${medio}`, medio,
+    // Los cortos y los comunes por separado: así no entran las transmisiones en vivo, que duran horas
+    leer: async (traer, ahora) => {
+      const listas = await Promise.allSettled((["UUSH", "UULF"] as const).map(async (t) =>
+        leerVideos(await traer(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=15&playlistId=${t}${canal}`, CLAVE_YOUTUBE!), medio, t === "UUSH", ahora)));
+      if (listas.every((l) => l.status === "rejected")) throw new Error("YouTube no respondió");
+      return listas.flatMap((l) => (l.status === "fulfilled" ? l.value : []));
+    },
+  })),
+];
+const ELEGIDOS: Nota[] = CLAVE_YOUTUBE ? [] : MUESTRA.map((v) => notaDeVideo(v.medio as Medio, v.id, v.titulo, Date.parse(v.fecha), v.vertical));
+const leTocaA = (f: Fuente, todo: Todo, ahora: number) => ahora - (todo[f.clave]?.leido ?? 0) >= f.cada;
+
+/** Consulta las fuentes a las que ya les toca. El turno evita que dos visitas pregunten a la vez. */
 export async function actualizar(db: Almacen, ahora = Date.now(), leer: Traer = traer): Promise<void> {
-  const todo: Todo = await db.hgetall<Guardado>(K.notas);
-  await Promise.all(LISTA_MEDIOS.map(async (m) => {
-    const { cada, dura } = CANALES[m];
-    if (ahora - (todo[m]?.leido ?? 0) < cada) return;
-    if ((await db.contar(K.turno(m), cada / 1000)) !== 1) return;
+  const todo = await guardadas(db);
+  await Promise.all(FUENTES.filter((f) => leTocaA(f, todo, ahora)).map(async (f) => {
+    if ((await db.contar(K.turno(f.clave), f.cada / 1000)) !== 1) return;
     try {
-      const nuevas = leerCanal(await leer(m), m, ahora);
+      const nuevas = await f.leer(leer, ahora);
       const ids = new Set(nuevas.map((n) => n.id));
-      const notas = [...nuevas, ...(todo[m]?.notas ?? []).filter((n) => !ids.has(n.id))]
-        .filter((n) => ahora - n.fecha < dura).sort((a, b) => b.fecha - a.fecha).slice(0, MAX_POR_MEDIO);
-      await db.hset(K.notas, m, { leido: ahora, notas } satisfies Guardado);
+      const notas = [...nuevas, ...(todo[f.clave]?.notas ?? []).filter((n) => !ids.has(n.id))]
+        .filter((n) => ahora - n.fecha < f.dura).sort((a, b) => b.fecha - a.fecha).slice(0, f.max);
+      await db.hset(K.notas, f.clave, { leido: ahora, notas } satisfies Guardado);
     } catch (e) {
       // Si un medio no responde, quedan sus notas anteriores
-      console.error("noticias", m, e instanceof Error ? e.message : e);
+      console.error("noticias", f.clave, e instanceof Error ? e.message : e);
     }
   }));
 }
 
 const guardadas = (db: Almacen): Promise<Todo> => db.hgetall<Guardado>(K.notas);
+const CON_FOTO = Object.entries(FOTOS) as [Medio, { porTurno: number; turno: number }][];
+/** "" quiere decir que se buscó y no tiene. */
+type Fotos = Record<string, { url: string }>;
+const sinFoto = (g: Guardado | undefined, fotos: Fotos) => (g?.notas ?? []).filter((n) => !n.foto && !fotos[n.id] && sirve(n));
 
-/** `falta` es lo que conviene hacer después de responder, para que nadie espere. */
-export async function noticias(db: Almacen, ahora = Date.now(), leer: Traer = traer): Promise<{ lista: Noticia[]; falta: (() => Promise<void>) | null }> {
+/** Busca en la página de la nota las fotos que no vinieron en el canal. De a pocas, para no molestar al medio. */
+export async function completarFotos(db: Almacen, ahora = Date.now(), leer: Traer = traer): Promise<void> {
+  const [todo, fotos] = await Promise.all([guardadas(db), db.hgetall<{ url: string }>(K.fotos)]);
+  const vivas = new Set(Object.values(todo).flatMap((g) => g.notas.map((n) => n.id)));
+  const viejas = Object.keys(fotos).filter((id) => !vivas.has(id));
+  if (viejas.length) await db.hdel(K.fotos, ...viejas);
+  await Promise.all(CON_FOTO.map(async ([m, { porTurno, turno }]) => {
+    const faltan = sinFoto(todo[m], fotos).slice(0, porTurno);
+    // CVI pide un minuto entre una consulta y otra
+    if (!faltan.length || (m === "cvi" && ahora - todo[m].leido < MIN)) return;
+    if ((await db.contar(K.turno(`fotos:${m}`), turno / 1000)) !== 1) return;
+    for (const n of faltan) {
+      const url = await leer(n.link).then((h) => fotoDePagina(h, m), () => undefined);
+      await db.hset(K.fotos, n.id, { url: url ?? "" });
+    }
+  }));
+}
+
+export interface Resultado {
+  lista: Noticia[];
+  videos: Noticia[];
+  /** Lo que conviene hacer después de responder, para que nadie espere. */
+  falta: (() => Promise<void>) | null;
+}
+
+export async function noticias(db: Almacen, ahora = Date.now(), leer: Traer = traer): Promise<Resultado> {
   let todo = await guardadas(db);
-  const leidos = LISTA_MEDIOS.map((m) => todo[m]?.leido ?? 0);
-  let falta = LISTA_MEDIOS.some((m, i) => ahora - leidos[i] >= CANALES[m].cada) ? () => actualizar(db, ahora, leer) : null;
-  if (falta && ahora - Math.max(...leidos) > VIEJO) {
-    await falta();
-    falta = null;
+  let toca = FUENTES.some((f) => leTocaA(f, todo, ahora));
+  if (toca && ahora - Math.max(...FUENTES.map((f) => todo[f.clave]?.leido ?? 0)) > VIEJO) {
+    await actualizar(db, ahora, leer);
+    toca = false;
     todo = await guardadas(db);
   }
   if (!Object.keys(todo).length) throw new Aviso("Todavía no pudimos traer las noticias. Probá de nuevo en un rato.", 503);
-  const fuera = await db.hgetall<Escondida>(K.escondidas);
-  const notas = LISTA_MEDIOS.flatMap((m) => todo[m]?.notas ?? []).filter((n) => ahora - n.fecha < CANALES[n.medio].dura && !fuera[n.id] && sirve(n));
-  return { lista: juntar(notas), falta };
+  const [fuera, fotos] = await Promise.all([db.hgetall<Escondida>(K.escondidas), db.hgetall<{ url: string }>(K.fotos)]);
+  const seVe = (n: Nota, dura: number) => ahora - n.fecha < dura && !fuera[n.id] && sirve(n);
+  const deFuentes = (video: boolean) => FUENTES.filter((f) => f.clave.startsWith("yt-") === video).flatMap((f) => (todo[f.clave]?.notas ?? []).filter((n) => seVe(n, f.dura)));
+  const notas = deFuentes(false).map((n) => (!n.foto && fotos[n.id]?.url ? { ...n, foto: fotos[n.id].url } : n));
+  const videos = [...deFuentes(true), ...ELEGIDOS.filter((n) => seVe(n, YT.dura))].sort((a, b) => b.fecha - a.fecha)
+    .map((n): Noticia => ({ tema: temaDe(n), versiones: [paraMostrar(n)] }));
+  const buscar = toca || CON_FOTO.some(([m]) => sinFoto(todo[m], fotos).length > 0);
+  return {
+    lista: juntar(notas),
+    videos,
+    falta: buscar ? async () => {
+      if (toca) await actualizar(db, ahora, leer);
+      await completarFotos(db, ahora, leer);
+    } : null,
+  };
+}
+
+/** La demostración muestra las noticias de la página real: así no se les pide dos veces lo mismo a los medios. */
+export async function noticiasDeLaReal(): Promise<Resultado> {
+  const r = await fetch(`${process.env.NOTICIAS_DE || "https://iguazu-en-vivo.vercel.app"}/api/noticias`, { next: { revalidate: 120 }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  if (!r?.ok) throw new Aviso("No pudimos traer las noticias. Probá de nuevo en un rato.", 503);
+  const { lista, videos }: { lista: Noticia[]; videos?: Noticia[] } = await r.json();
+  return { lista, videos: videos ?? [], falta: null };
 }
 
 // ===== Lo que hace quien administra =====
 
 export async function esconder(db: Almacen, u: Usuario, ids: string[], ahora = Date.now()) {
   exigirAdmin(u);
-  const notas = Object.values(await guardadas(db)).flatMap((g) => g.notas);
+  const notas = [...Object.values(await guardadas(db)).flatMap((g) => g.notas), ...ELEGIDOS];
   await Promise.all(notas.filter((n) => ids.includes(n.id)).map((n) =>
     db.hset(K.escondidas, n.id, { id: n.id, titulo: n.titulo, medio: n.medio, cuando: ahora } satisfies Escondida)));
 }

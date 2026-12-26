@@ -5,6 +5,7 @@ import { useState } from "react";
 import { pedir, textoError } from "@/lib/cliente";
 import { entidad } from "@/lib/entidades";
 import { aQuien, ASUNTOS, escribirReclamo, LARGO_RECLAMO as L, LISTA_ASUNTOS, type Asunto, type Reclamo } from "@/lib/reclamos";
+import { DEMO } from "@/lib/modo";
 import { normalizar } from "@/lib/telefono";
 import { Icono } from "./Icono";
 
@@ -64,6 +65,7 @@ export function Reclamar({ asunto: inicial, donde: lugar, punto, directo }: {
 
   async function mandar(e: React.FormEvent) {
     e.preventDefault();
+    if (DEMO) return setError("Es una demostración: desde acá no se mandan reclamos.");
     if (!asunto || !destino) return setError("Elegí qué querés reclamar.");
     const tel = telefono.trim() ? normalizar(telefono) : undefined;
     if (tel === null) return setError("Revisá el teléfono: no parece un número completo.");
