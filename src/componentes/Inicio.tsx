@@ -8,6 +8,7 @@ import type { Resultado } from "@/lib/buscar";
 import type { Extra } from "@/lib/extras";
 import { CAPAS_FORO, capaDe, contar, hayFiltro, pasa, resumen, SIN_FILTRO, type Filtro } from "@/lib/filtros";
 import { compartir } from "@/lib/cliente";
+import { metrosDe, tramo } from "@/lib/fila";
 import { distancia, type Punto } from "@/lib/geo";
 import { lugarPorId, LUGARES } from "@/lib/lugares";
 import { avisos as armarAvisos, titulo } from "@/lib/reportes";
@@ -24,8 +25,8 @@ import { Icono } from "./Icono";
 import { Sugerencias } from "./Sugerencias";
 import Mapa, { ADUANA, CENTRO, type Linea } from "./Mapa";
 import { Calle, Detalle, ElegirTipo, Lista, Lugar, Marcar, Titulo } from "./Panel";
-import { ComoFunciona, Puente, Tira } from "./Puente";
-import { useUbicacion } from "./ubicacion";
+import { ComoFunciona, Puente, SENTIDOS, Tira } from "./Puente";
+import { useUbicacion, type Falla } from "./ubicacion";
 
 /** Lo que este teléfono recuerda: su lugar en la fila, sus reportes y sus votos. */
 interface Propio {
@@ -223,12 +224,32 @@ export default function Inicio() {
     return () => removeEventListener(VER_TODO, verTodo);
   }, []);
 
+  const sinUbicacion = (f: Falla) =>
+    avisar(f === "bloqueada" ? "La ubicación está bloqueada. Activala para esta página en los permisos del navegador." : "No pudimos ver tu ubicación. Fijate que esté prendida en el teléfono.");
+
   // ===== Puente =====
   async function entrar(sentido: Sentido) {
     const d = await mandar<{ fila: Fila }>("puente", { accion: "entrar", sentido });
     if (!d) return;
     setPropio((p) => ({ ...p, fila: d.fila }));
     avisar("Listo. Cuando pases el último control, volvé y tocá “Ya crucé”.");
+  }
+  function marcarCola() {
+    const { sentido } = propio.fila!;
+    avisar("Buscando dónde estás…");
+    pedir({
+      // La cuenta se hace acá: la ubicación no sale del teléfono
+      async listo(p) {
+        if (p.precision > 150) return avisar("Tu ubicación es muy aproximada. Esperá unos segundos y probá de nuevo.");
+        const metros = metrosDe(sentido, p);
+        if (metros === null) return avisar("No parece que estés en la ruta al puente.");
+        const d = await mandar<{ fila: Fila }>("puente", { accion: "cola", metros });
+        if (!d) return;
+        setPropio((x) => ({ ...x, fila: d.fila }));
+        avisar("Gracias, ya se ve en el mapa hasta dónde llega.");
+      },
+      fallo: sinUbicacion,
+    });
   }
   async function cruzar() {
     const d = await mandar<{ tardo: number }>("puente", { accion: "cruzar" });
@@ -302,7 +323,12 @@ export default function Inicio() {
     const tramos = ver === "calle" && id ? calles?.CALLES.get(id) : undefined;
     return tramos ? { nombre: id!, tramos, esquinas: calles!.esquinasDe(id!) } : null;
   }, [ver, id, calles]);
-  const encuadre = useMemo(() => calle?.tramos ?? (barrioElegido && [bordeDe(barrioElegido)]), [calle, barrioElegido]);
+  // De a 500 m: así el mapa no se mueve solo cada vez que la fila crece un poco
+  const [filaIda, filaVuelta] = SENTIDOS.map((s) => Math.ceil((estado?.puente[s].cola?.metros ?? 0) / 500) * 500);
+  const encuadre = useMemo(() => {
+    if (ver === "puente") return filaIda || filaVuelta ? [tramo("ida", filaIda), tramo("vuelta", filaVuelta)] : null;
+    return calle?.tramos ?? (barrioElegido && [bordeDe(barrioElegido)]);
+  }, [ver, filaIda, filaVuelta, calle, barrioElegido]);
   const callesDelBarrio = useMemo(() => (barrioElegido && calles ? calles.callesEn(barrioElegido.borde) : null), [barrioElegido, calles]);
   const enCalle = useMemo(
     () => (calle ? todos.filter((a) => !TIPOS[a.tipo].porBarrio && calles!.cuadraDe(a.reportes[0], 30)?.calle === calle.nombre) : []),
@@ -324,7 +350,7 @@ export default function Inicio() {
   }, [lugar, foco, calles, foro]);
 
   const destino =
-    ver === "puente" ? `${aTexto(ADUANA)},15`
+    ver === "puente" ? (encuadre || !estado ? null : `${aTexto(ADUANA)},15`)
     : lugar ? `${aTexto(lugar)},16`
     : marcando && aPunto(en) ? `${en},17`
     : sitio ? `${aTexto(sitio)},16`
@@ -363,7 +389,7 @@ export default function Inicio() {
         else setMensaje(null);
         mapaRef.current?.setView([p.lat, p.lng], p.precision > 1000 ? 14 : p.precision > 300 ? 15 : 17);
       },
-      fallo: (f) => avisar(f === "bloqueada" ? "La ubicación está bloqueada. Activala para esta página en los permisos del navegador." : "No pudimos ver tu ubicación. Fijate que esté prendida en el teléfono."),
+      fallo: sinUbicacion,
     });
   }
 
@@ -407,7 +433,7 @@ export default function Inicio() {
     <div className={`pantalla ver-${ver ?? "mapa"}`}>
       <Mapa
         mapaRef={mapaRef} avisos={enMapa} foro={publicaciones} barrio={barrioVisto} trazos={trazos} elegido={elegido?.clave ?? null} resaltado={resaltado}
-        marcando={marcando && TIPOS[marcando].icono} destino={destino} encuadre={encuadre} puente={cartelAduana} yo={yo}
+        marcando={marcando && TIPOS[marcando].icono} destino={destino} encuadre={encuadre} puente={cartelAduana} colas={estado?.puente ?? null} ahora={ahora} yo={yo}
         verBarrios={extras.includes("barrios")} verTransito={extras.includes("transito")} sitios={sitios} sitio={sitio?.id ?? null}
         onBarrio={verBarrio} onSitio={verSitio} onSinTransito={() => avisar("No se pudo cargar el tránsito. Probá de nuevo más tarde.")}
         cuadraEn={calles && ((p, m) => calles.cuadraDe(p, m)?.puntos ?? null)}
@@ -431,7 +457,7 @@ export default function Inicio() {
         {ver && <div className="agarre" {...agarre} />}
         <Puente
           estado={estado} ahora={ahora} fila={propio.fila} ocupado={ocupado}
-          onEntrar={entrar} onCruzar={cruzar} onSalir={salir} onCompartir={() => compartir(textoCompartir(estado!, Date.now()), "/?ver=puente")}
+          onEntrar={entrar} onMarcar={marcarCola} onCruzar={cruzar} onSalir={salir} onCompartir={() => compartir(textoCompartir(estado!, Date.now()), "/?ver=puente")}
         />
         <div className="panel">
           {sinRed && (

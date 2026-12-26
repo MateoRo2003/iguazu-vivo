@@ -5,10 +5,10 @@ import { barrioPorId } from "@/lib/barrios";
 import type { Punto } from "@/lib/geo";
 import { capaDe, iconoCapa } from "@/lib/filtros";
 import { entidad, entidadDe } from "@/lib/entidades";
-import { titulo, type Aviso } from "@/lib/reportes";
+import { leQueda, titulo, type Aviso } from "@/lib/reportes";
 import { claseDe, type EnMapa } from "@/lib/temas";
 import { duracion, mayuscula, plural } from "@/lib/textos";
-import { GRUPOS, LISTA_TIPOS, PARA_CONFIRMAR, TIPOS, type Grupo, type TipoReporte } from "@/lib/tipos";
+import { DIA, GRUPOS, LISTA_TIPOS, PARA_CONFIRMAR, TIPOS, type Grupo, type TipoReporte } from "@/lib/tipos";
 import { Icono } from "./Icono";
 
 const vecinos = (n: number) => plural(n, "vecino");
@@ -39,7 +39,7 @@ export function Avisos({ avisos, ahora, onElegir }: { avisos: Aviso[]; ahora: nu
             <span className={`punto ${a.tipo}`} ><Icono n={TIPOS[a.tipo].icono} /></span>
             <span>
               <strong>{titulo(a)}</strong>
-              <small>hace {duracion(ahora - a.reportes[0].creado)} · {respaldo(a)}</small>
+              <small>hace {duracion(ahora - a.reportes[0].creado)} · {respaldo(a)}{leQueda(a, ahora) < DIA && ` · se borra en ${duracion(leQueda(a, ahora))}`}</small>
             </span>
           </button>
         </li>
@@ -235,7 +235,7 @@ export function Detalle({ aviso, ahora, propio, voto, ocupado, onVotar, onTambie
 }) {
   const r = aviso.reportes[0];
   const barrio = barrioPorId(r.barrio)?.nombre;
-  const porBarrio = TIPOS[aviso.tipo].porBarrio;
+  const { porBarrio, tope } = TIPOS[aviso.tipo];
   const solo = !aviso.zona;
   return (
     <>
@@ -250,7 +250,11 @@ export function Detalle({ aviso, ahora, propio, voto, ocupado, onVotar, onTambie
         </div>
       )}
       {voto && !propio && <p className="nota">Ya avisaste: {voto === "si" ? "sigue así" : "ya no está"}. Gracias.</p>}
-      <p className="nota">Si nadie más avisa, se borra en {duracion(Math.max(...aviso.reportes.map((x) => x.vence)) - ahora)}.</p>
+      <p className="nota">
+        {tope && aviso.reportes.every((x) => x.vence >= x.creado + tope)
+          ? `Se borra solo en ${duracion(leQueda(aviso, ahora))}: estos avisos no quedan más de ${duracion(tope)}. Si después sigue, avisalo de nuevo.`
+          : `Si nadie más avisa, se borra solo en ${duracion(leQueda(aviso, ahora))}.`}
+      </p>
       <div className="enlaces">
         <button className="enlace" onClick={onCompartir}>Compartir</button>
         {porBarrio && !propio && <button className="enlace" onClick={onTambien}>A mí también me pasa</button>}

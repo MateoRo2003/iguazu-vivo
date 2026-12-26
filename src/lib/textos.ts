@@ -14,6 +14,9 @@ export function duracion(ms: number): string {
   return h < 48 ? `${h} h` : `${Math.round(h / 24)} días`;
 }
 
+/** "350 m", "1,3 km": redondeado, porque nadie lo mide con regla. */
+export const largo = (m: number) => (m < 975 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1).replace(".", ",").replace(",0", "")} km`);
+
 /** Número grande del cartel. "+25" quiere decir que hay gente que ya espera eso y todavía no cruzó. */
 export function tiempo(e: EstadoSentido, ahora: number): string | null {
   if (e.minutos !== null) return `~${e.minutos}`;

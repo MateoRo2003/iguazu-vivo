@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { transito } from "@/lib/puente";
-import { duracion, plural, tiempo } from "@/lib/textos";
+import { NIVELES, PARA_MARCAR, transito } from "@/lib/puente";
+import { duracion, largo, plural, tiempo } from "@/lib/textos";
 import { MIN, type Estado, type EstadoSentido, type Fila, type Sentido } from "@/lib/tipos";
 import { Icono } from "./Icono";
 
 const NOMBRE: Record<Sentido, string> = { ida: "a Foz", vuelta: "a Argentina" };
-const SENTIDOS = ["ida", "vuelta"] as const;
+export const SENTIDOS = ["ida", "vuelta"] as const;
 
 function detalle(e: EstadoSentido, ahora: number): string {
   if (e.minutos !== null) return `según ${plural(e.cruces, "cruce")}, el último hace ${duracion(ahora - e.ultimo!.cuando)}`;
@@ -31,6 +31,7 @@ function Tiempo({ sentido, e, ahora }: { sentido: Sentido; e: EstadoSentido; aho
           {crece ? `Está creciendo: hay gente hace ${duracion(espera)}` : `${plural(e.enFila, "persona")} en la fila`}
         </p>
       )}
+      {e.cola && <p className="detalle"><i className={`muestra ${e.cola.nivel}`} /> {e.cola.marcada ? "Llega a" : "Llegaría a"} {largo(e.cola.metros)} de la Aduana</p>}
       {!t && <a className="btn btn-linea transito" href={transito(sentido)} target="_blank" rel="noreferrer">Ver tránsito en Google Maps</a>}
     </div>
   );
@@ -60,12 +61,13 @@ interface Props {
   fila: Fila | null;
   ocupado: boolean;
   onEntrar(s: Sentido): void;
+  onMarcar(): void;
   onCruzar(): void;
   onSalir(): void;
   onCompartir(): void;
 }
 
-export function Puente({ estado, ahora, fila, ocupado, onEntrar, onCruzar, onSalir, onCompartir }: Props) {
+export function Puente({ estado, ahora, fila, ocupado, onEntrar, onMarcar, onCruzar, onSalir, onCompartir }: Props) {
   const [eligiendo, setEligiendo] = useState(false);
 
   return (
@@ -80,6 +82,12 @@ export function Puente({ estado, ahora, fila, ocupado, onEntrar, onCruzar, onSal
           <p className="en-fila">
             Estás en la fila {NOMBRE[fila.sentido]} hace <strong>{duracion(ahora - fila.entro)}</strong>. Avisá cuando pases el último control.
           </p>
+          {fila.metros === undefined && ahora - fila.entro < PARA_MARCAR && (
+            <>
+              <button className="btn btn-claro" disabled={ocupado} onClick={onMarcar}>La fila termina acá</button>
+              <p className="detalle">Tocalo si recién frenaste. Tu teléfono manda solo a cuántos metros de la Aduana estás.</p>
+            </>
+          )}
           <div className="botones">
             <button className="btn btn-claro" disabled={ocupado} onClick={onCruzar}>Ya crucé</button>
             <button className="btn btn-linea" disabled={ocupado} onClick={onSalir}>Me salí</button>
@@ -119,6 +127,15 @@ export function ComoFunciona() {
       <p className="nota">
         Mientras nadie avise, “Ver tránsito en Google Maps” te muestra cuánto calcula Google para ese cruce en este momento. Mide cómo se mueven los autos: lo que
         tardan los controles puede no estar incluido.
+      </p>
+      <h3>La línea de color en el mapa</h3>
+      <ul className="pasos-color">
+        <li><i className="muestra poca" /> Hasta {NIVELES.poca} minutos</li>
+        <li><i className="muestra media" /> Hasta {NIVELES.media} minutos</li>
+        <li><i className="muestra mucha" /> Más de {NIVELES.media} minutos</li>
+      </ul>
+      <p className="nota">
+        Muestra hasta dónde llega la fila. Quien recién entra la marca con “La fila termina acá”. Si nadie la marcó, la calculamos con los minutos de demora y dice “aprox.”.
       </p>
       <p className="nota">Si vas manejando, que lo toque quien te acompaña.</p>
     </>

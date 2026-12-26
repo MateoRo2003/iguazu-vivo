@@ -22,6 +22,8 @@ interface Tipo {
   ayuda: string;
   grupo: Grupo;
   dura: number;
+  /** Aunque lo sigan confirmando, no queda más que esto. Si sigue ahí, alguien lo avisa de nuevo. */
+  tope?: number;
   /** Se cuenta por barrio (cortes) en vez de por esquina. */
   porBarrio?: boolean;
   /** Se pinta la cuadra entera en el mapa. */
@@ -31,8 +33,8 @@ interface Tipo {
 export const TIPOS: Record<TipoReporte, Tipo> = {
   luz: { nombre: "Corte de luz", icono: "luz", ayuda: "No hay luz en tu casa o tu cuadra", grupo: "servicios", dura: 4 * HORA, porBarrio: true },
   agua: { nombre: "Corte de agua", icono: "agua", ayuda: "No sale agua o sale muy poca", grupo: "servicios", dura: 6 * HORA, porBarrio: true },
-  accidente: { nombre: "Accidente", icono: "choque", ayuda: "Hay un choque y el tránsito está lento", grupo: "transito", dura: HORA, cuadra: true },
-  lento: { nombre: "Tránsito lento", icono: "auto", ayuda: "Hay fila o se avanza muy despacio", grupo: "transito", dura: HORA, cuadra: true },
+  accidente: { nombre: "Accidente", icono: "choque", ayuda: "Hay un choque y el tránsito está lento", grupo: "transito", dura: HORA, tope: 3 * HORA, cuadra: true },
+  lento: { nombre: "Tránsito lento", icono: "auto", ayuda: "Hay fila o se avanza muy despacio", grupo: "transito", dura: HORA, tope: 3 * HORA, cuadra: true },
   calle: { nombre: "Calle cortada", icono: "obra", ayuda: "No se puede pasar, por obra u otro motivo", grupo: "transito", dura: DIA, cuadra: true },
   semaforo: { nombre: "Semáforo roto", icono: "semaforo", ayuda: "Está apagado o no cambia", grupo: "transito", dura: DIA },
   inundacion: { nombre: "Calle inundada", icono: "olas", ayuda: "El agua tapa la calle", grupo: "barrio", dura: 6 * HORA, cuadra: true },
@@ -64,6 +66,15 @@ export interface Reporte {
   confirmaciones: number;
 }
 
+/** Hasta dónde llega la fila del puente. */
+export interface Cola {
+  /** Desde el control argentino, siguiendo la ruta. */
+  metros: number;
+  /** La marcó gente que recién entraba. Si no, sale de los minutos y es aproximada. */
+  marcada: boolean;
+  nivel: "poca" | "media" | "mucha";
+}
+
 export interface EstadoSentido {
   /** Mediana de los cruces de los últimos 30 minutos. */
   minutos: number | null;
@@ -73,6 +84,7 @@ export interface EstadoSentido {
   enFila: number;
   /** Desde cuándo espera la persona que entró primero, entre las que siguen en la fila. */
   esperaDesde: number | null;
+  cola: Cola | null;
 }
 
 export interface Estado {
@@ -84,4 +96,6 @@ export interface Estado {
 export interface Fila {
   sentido: Sentido;
   entro: number;
+  /** A cuántos metros del control terminaba la fila cuando entró, si lo marcó. */
+  metros?: number;
 }

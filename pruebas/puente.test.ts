@@ -25,7 +25,7 @@ test("sin cruces recientes muestra el último dato", () => {
 });
 
 test("sin datos", () => {
-  expect(resumir("vuelta", [], [], T)).toEqual({ minutos: null, cruces: 0, ultimo: null, enFila: 0, esperaDesde: null });
+  expect(resumir("vuelta", [], [], T)).toEqual({ minutos: null, cruces: 0, ultimo: null, enFila: 0, esperaDesde: null, cola: null });
 });
 
 test("no cuenta en la fila a quien se olvidó de avisar que cruzó ni a los de más de 4 horas", () => {

@@ -28,7 +28,7 @@ export default function Mas() {
         {LISTA_TIPOS.map((t) => (
           <li key={t}>
             <span className={`punto ${t}`} ><Icono n={TIPOS[t].icono} /></span>
-            <span><strong>{TIPOS[t].nombre}</strong><small>{TIPOS[t].ayuda}. Se borra en {duracion(TIPOS[t].dura)} si nadie más avisa.</small></span>
+            <span><strong>{TIPOS[t].nombre}</strong><small>{TIPOS[t].ayuda}. Se borra en {duracion(TIPOS[t].dura)} si nadie más avisa{TIPOS[t].tope && `, y nunca queda más de ${duracion(TIPOS[t].tope)}`}.</small></span>
           </li>
         ))}
       </ul>

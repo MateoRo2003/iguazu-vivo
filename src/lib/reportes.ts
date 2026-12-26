@@ -7,7 +7,8 @@ import { PARA_AGRUPAR, PARA_BAJAR, TIPOS, type Reporte, type TipoReporte } from 
 export type ReporteGuardado = Omit<Reporte, "vence" | "confirmaciones"> & { quien: string };
 export type Votos = Record<string, number>;
 
-export const venceEn = (r: ReporteGuardado, votos: Votos) => votos[`${r.id}:vence`] ?? r.creado + TIPOS[r.tipo].dura;
+export const venceEn = (r: ReporteGuardado, votos: Votos) =>
+  Math.min(votos[`${r.id}:vence`] ?? r.creado + TIPOS[r.tipo].dura, r.creado + (TIPOS[r.tipo].tope ?? Infinity));
 
 const clave = (r: { tipo: TipoReporte; barrio: string | null }) => `${r.tipo}|${r.barrio}`;
 
@@ -60,6 +61,11 @@ export function avisos(reportes: Reporte[]): Aviso[] {
       : rs.map((r) => ({ clave: r.id, tipo: r.tipo, reportes: [r], zona: null })),
   );
 }
+
+/** Cuánto falta para que se borre solo. */
+export const leQueda = (a: Aviso, ahora: number) => Math.max(...a.reportes.map((r) => r.vence)) - ahora;
+/** Hace rato que nadie lo confirma: en el mapa se ve apagado. */
+export const porIrse = (a: Aviso, ahora: number) => leQueda(a, ahora) < TIPOS[a.tipo].dura / 3;
 
 export function titulo(a: Aviso): string {
   const r = a.reportes[0];

@@ -42,7 +42,7 @@ export default function Terminos() {
       <h2>Reglas para reportar</h2>
       <ul>
         <li>Reportá solo lo que estás viendo o te está pasando.</li>
-        <li>Cada reporte se borra solo: un accidente en 1 hora, un corte de luz en 4, un bache en 15 días. En <Link href="/mas">Ayuda</Link> está cada uno. Si alguien confirma que sigue, dura más.</li>
+        <li>Cada reporte se borra solo: un accidente en 1 hora, un corte de luz en 4, un bache en 15 días. En <Link href="/mas">Ayuda</Link> está cada uno. Si alguien confirma que sigue, dura más. Los accidentes y el tránsito lento nunca quedan más de 3 horas.</li>
         <li>Cuando dos personas avisan que ya no está, se saca. En un barrio con muchos reportes hacen falta más avisos.</li>
         <li>De los accidentes se informa solo que el tránsito está lento. No se publican fotos, nombres ni patentes.</li>
         <li>Hay un límite de acciones por hora para evitar abusos.</li>

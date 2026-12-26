@@ -8,13 +8,14 @@ import zona from "@/datos/zona-iguazu.json";
 import type { Punto } from "@/lib/geo";
 import { BARRIOS, barrioPorId, centroDeBarrio, colorear, conBarrio, hectareas } from "@/lib/barrios";
 import { CLAVE_TRANSITO } from "@/lib/extras";
+import { tramo } from "@/lib/fila";
 import { capaDe } from "@/lib/filtros";
 import { svg, type NombreIcono } from "@/lib/iconos";
 import { GRUPOS_LUGAR, type LugarUtil } from "@/lib/lugares";
-import { titulo, type Aviso } from "@/lib/reportes";
+import { porIrse, titulo, type Aviso } from "@/lib/reportes";
 import { claseDe, TEMAS, type EnMapa } from "@/lib/temas";
-import { plural } from "@/lib/textos";
-import { PARA_CONFIRMAR, TIPOS } from "@/lib/tipos";
+import { largo, plural } from "@/lib/textos";
+import { PARA_CONFIRMAR, TIPOS, type EstadoSentido, type Sentido } from "@/lib/tipos";
 import { Icono } from "./Icono";
 import type { Posicion } from "./ubicacion";
 
@@ -43,6 +44,9 @@ interface Props {
   destino: string | null;
   /** Texto corto del cartel de la aduana. */
   puente: string;
+  /** Hasta dónde llega la fila, de ida y de vuelta. */
+  colas: Record<Sentido, EstadoSentido> | null;
+  ahora: number;
   /** Dónde está el teléfono, si dio permiso. */
   yo: Posicion | null;
   /** Todos los barrios dibujados, con su nombre. */
@@ -67,6 +71,8 @@ const BORDE: Linea = zona.map(([lng, lat]) => [lat, lng]);
 /** Calles que el fondo todavía no dibuja. */
 const TRAZADAS: Linea[] = trazadas.map((c) => Array.from({ length: c.length / 2 }, (_, i) => [c[2 * i], c[2 * i + 1]]));
 const LIMITES = L.latLngBounds(BORDE);
+/** Hasta dónde se puede mover el mapa: suma la avenida Mercosul, por si la fila de vuelta llega hasta ahí. */
+const VISTA = L.latLngBounds(BORDE).extend([-25.5735, -54.553]);
 const AFUERA: Linea = [[-60, -120], [-60, 0], [20, 0], [20, -120]];
 
 /** Con menos zoom los nombres de los lugares se tapan entre sí. */
@@ -90,16 +96,16 @@ function alActivar(m: L.Marker, nombre: string, hacer: () => void) {
 }
 
 export default function Mapa(p: Props) {
-  const { mapaRef, avisos, foro, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente, yo, verBarrios, verTransito, sitios, sitio } = p;
+  const { mapaRef, avisos, foro, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente, colas, ahora, yo, verBarrios, verTransito, sitios, sitio } = p;
   const caja = useRef<HTMLDivElement>(null);
-  const capas = useRef<Record<"barrios" | "sitios" | "barrio" | "avisos" | "foro" | "resaltado" | "aduana" | "yo", L.LayerGroup> | null>(null);
+  const capas = useRef<Record<"barrios" | "sitios" | "barrio" | "cola" | "avisos" | "foro" | "resaltado" | "aduana" | "yo", L.LayerGroup> | null>(null);
   const props = useRef(p);
   useEffect(() => void (props.current = p));
 
   useEffect(() => {
     const m = L.map(caja.current!, {
       center: CENTRO, zoom: 14, minZoom: 12, zoomControl: false,
-      maxBounds: LIMITES.pad(0.03), maxBoundsViscosity: 1,
+      maxBounds: VISTA.pad(0.03), maxBoundsViscosity: 1,
     });
     if (matchMedia("(pointer: fine)").matches)
       L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(m);
@@ -134,7 +140,7 @@ export default function Mapa(p: Props) {
     m.on("moveend", () => props.current.onMover(m.getCenter()));
 
     const capa = () => L.layerGroup().addTo(m);
-    capas.current = { barrios: capa(), sitios: capa(), barrio: capa(), yo: capa(), resaltado: capa(), foro: capa(), avisos: capa(), aduana: capa() };
+    capas.current = { barrios: capa(), sitios: capa(), barrio: capa(), cola: capa(), yo: capa(), resaltado: capa(), foro: capa(), avisos: capa(), aduana: capa() };
     mapaRef.current = m;
     const ro = new ResizeObserver(() => m.invalidateSize({ animate: false }));
     ro.observe(caja.current!);
@@ -156,6 +162,27 @@ export default function Mapa(p: Props) {
       () => props.current.onAduana(),
     ).addTo(c);
   }, [puente]);
+
+  useEffect(() => {
+    const c = capas.current!.cola.clearLayers();
+    if (!colas) return;
+    for (const s of ["ida", "vuelta"] as const) {
+      const { cola } = colas[s];
+      if (!cola) continue;
+      const linea = tramo(s, cola.metros);
+      for (const className of ["cola-borde", `cola ${cola.nivel}`]) L.polyline(linea, { className, interactive: false }).addTo(c);
+      const texto = `${s === "ida" ? "Fila a Foz" : "Fila a Argentina"}`;
+      const cuanto = `${largo(cola.metros)}${cola.marcada ? "" : " aprox."}`;
+      alActivar(
+        L.marker(linea.at(-1)!, {
+          icon: L.divIcon({ className: `cola-fin ${s} ${cola.nivel}`, html: `<i></i><div><b>${texto}</b><small>${cuanto}</small></div>`, iconSize: [18, 18] }),
+          zIndexOffset: 900,
+        }),
+        `${texto}: llega a ${cuanto} de la Aduana`,
+        () => props.current.onAduana(),
+      ).addTo(c);
+    }
+  }, [colas]);
 
   useEffect(() => {
     const c = capas.current!.yo.clearLayers();
@@ -267,13 +294,14 @@ export default function Mapa(p: Props) {
       const barrio = barrioPorId(a.zona);
       // Sin clic propio: así se puede seguir tocando las calles de un barrio pintado
       if (barrio) L.polygon(barrio.borde.map(([lng, lat]) => [lat, lng]), { className: `zona ${a.tipo}`, weight: 2, interactive: false }).addTo(c);
-      if (trazos[a.clave]) L.polyline(trazos[a.clave], { className: `trazo ${a.tipo}`, interactive: false }).addTo(c);
+      const apagado = porIrse(a, ahora) ? "por-irse" : "";
+      if (trazos[a.clave]) L.polyline(trazos[a.clave], { className: `trazo ${a.tipo} ${apagado}`, interactive: false }).addTo(c);
       const n = a.reportes[0].confirmaciones;
       const clase = a.zona || n >= PARA_CONFIRMAR ? "firme" : n === 0 ? "tenue" : "";
       alActivar(
         L.marker(centroDe(a), {
           icon: L.divIcon({
-            className: `pin ${a.tipo} ${clase} ${a.clave === elegido ? "elegido" : ""}`,
+            className: `pin ${a.tipo} ${clase} ${apagado} ${a.clave === elegido ? "elegido" : ""}`,
             html: `${svg(TIPOS[a.tipo].icono)}${a.zona ? `<b>${a.reportes.length}</b>` : ""}`,
             iconSize: [42, 42],
           }),
@@ -283,7 +311,7 @@ export default function Mapa(p: Props) {
         () => props.current.onElegir(a.clave),
       ).addTo(c);
     }
-  }, [avisos, trazos, elegido]);
+  }, [avisos, trazos, elegido, ahora]);
 
   useEffect(() => {
     const c = capas.current!.resaltado.clearLayers();
@@ -296,7 +324,7 @@ export default function Mapa(p: Props) {
   useEffect(() => {
     const m = mapaRef.current!;
     m.options.inertia = !marcando;
-    m.setMaxBounds(LIMITES.pad(marcando ? 0.3 : 0.03));
+    m.setMaxBounds(VISTA.pad(marcando ? 0.3 : 0.03));
   }, [mapaRef, marcando]);
 
   useEffect(() => {

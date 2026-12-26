@@ -3,10 +3,11 @@
 import type { Almacen } from "./almacen";
 import { Aviso } from "./aviso";
 import { barrioDe } from "./barrios";
+import { LARGO } from "./fila";
 import { distancia, type Punto } from "./geo";
 import { enIguazu, lugarDe } from "./calles";
 import { anotarAviso, anotarResuelto, anotarUso } from "./metricas";
-import { MAX_FILA, MIN_CRUCE, resumir, type Cruce } from "./puente";
+import { MAX_FILA, MIN_CRUCE, PARA_MARCAR, resumir, type Cruce } from "./puente";
 import { venceEn, vigentes, type ReporteGuardado, type Votos } from "./reportes";
 import { DIA, MIN, TIPOS, type Estado, type Fila, type Sentido, type TipoReporte } from "./tipos";
 
@@ -76,10 +77,22 @@ export async function cruzar(db: Almacen, p: Persona, ahora = Date.now()): Promi
   if (tardo < MIN_CRUCE) throw new Aviso("Recién entraste a la fila. Si fue un error, tocá “Me salí”.", 409);
   // Si tocó dos veces, solo el primero borra la fila y guarda el cruce
   if ((await db.hdel(K.fila, p.dispositivo)) === 1) {
-    const cruce: Cruce = { sentido: fila.sentido, entro: fila.entro, cruzo: ahora };
+    const cruce: Cruce = { sentido: fila.sentido, entro: fila.entro, cruzo: ahora, ...(fila.metros !== undefined && { metros: fila.metros }) };
     await db.lpush(K.cruces, cruce); // sin vencimiento: es la base del historial de la etapa 3
   }
   return { tardo };
+}
+
+/** Quien recién entra marca dónde termina la fila. Llegan los metros hasta el control, no dónde está la persona. */
+export async function marcarCola(db: Almacen, p: Persona, metros: number, ahora = Date.now()): Promise<Fila> {
+  await limitar(db, p, "puente");
+  const fila = await db.hget<Fila>(K.fila, p.dispositivo);
+  if (!fila || ahora - fila.entro >= MAX_FILA) throw new Aviso("No figurás en la fila. Tocá “Estoy en la fila” primero.", 409);
+  if (ahora - fila.entro >= PARA_MARCAR) throw new Aviso("Ya avanzaste: el final de la fila lo marca quien recién entra.", 400);
+  if (metros > LARGO[fila.sentido]) throw new Aviso("Ese punto queda fuera del camino al puente.");
+  const marcada: Fila = { ...fila, metros };
+  await db.hset(K.fila, p.dispositivo, marcada);
+  return marcada;
 }
 
 export async function salirFila(db: Almacen, p: Persona) {

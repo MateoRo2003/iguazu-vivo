@@ -10,6 +10,7 @@ import { barrioDe, barrioPorId, BARRIOS, centroDeBarrio } from "./barrios";
 import { cuadraDe, lugarDe, medioDe } from "./calles";
 import { entidadDe, LISTA_ENTIDADES } from "./entidades";
 import { comentar, elegirApodo, publicar, resolver, type Usuario } from "./foro";
+import { LARGO } from "./fila";
 import type { Punto } from "./geo";
 import { CASOS, diaDe, horaDe, metricasDelMes, usoDelMes } from "./metricas";
 import type { Cruce } from "./puente";
@@ -143,9 +144,10 @@ async function ponerPuente(db: Almacen, ahora: number) {
       const cruzo = ahora - hace * MIN;
       cruces.push({ sentido, entro: Math.round(cruzo - tarda * entre(r, 0.85, 1.15) * MIN), cruzo });
     }
+    const fin = Math.min(LARGO[sentido], tarda * 20);
     // Los que siguen esperando entraron después que el último que ya cruzó
     for (let i = 0; i < (sentido === "ida" ? 6 : 8); i++)
-      await db.hset("puente:fila", idDe(`fila:${sentido}:${i}`), { sentido, entro: Math.round(ahora - tarda * (0.1 + i * 0.09) * MIN) } satisfies Fila);
+      await db.hset("puente:fila", idDe(`fila:${sentido}:${i}`), { sentido, entro: Math.round(ahora - tarda * (0.1 + i * 0.09) * MIN), metros: Math.round(fin * (0.95 + i * 0.02)) } satisfies Fila);
   }
   await db.del("puente:cruces");
   for (const c of cruces.sort((a, b) => a.cruzo - b.cruzo)) await db.lpush("puente:cruces", c);

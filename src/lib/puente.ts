@@ -1,6 +1,7 @@
 // Cálculo del tiempo de cruce. Sin base de datos: recibe los datos y devuelve el resumen.
 
-import { HORA, MIN, type EstadoSentido, type Fila, type Sentido } from "./tipos";
+import { LARGO } from "./fila";
+import { HORA, MIN, type Cola, type EstadoSentido, type Fila, type Sentido } from "./tipos";
 
 export const VENTANA = 30 * MIN;
 /** Una fila sin "crucé" se descarta a las 4 horas. */
@@ -12,6 +13,8 @@ export interface Cruce {
   sentido: Sentido;
   entro: number;
   cruzo: number;
+  /** Dónde terminaba la fila cuando entró, si lo marcó. */
+  metros?: number;
 }
 
 export function mediana(valores: number[]): number | null {
@@ -23,6 +26,30 @@ export function mediana(valores: number[]): number | null {
 
 const aMinutos = (ms: number) => Math.max(1, Math.round(ms / MIN));
 
+/** Solo quien recién entra sabe dónde termina la fila. */
+export const PARA_MARCAR = 10 * MIN;
+/** Una marca más vieja que esto ya no dice dónde termina. */
+const VALE_MARCA = 20 * MIN;
+/** Metros de fila que avanzan por minuto, hasta que haya cruces con la marca puesta. Es a ojo: unos 3 autos. */
+const RITMO = 20;
+const MIN_COLA = 60;
+/** Minutos hasta los que la fila se pinta verde y naranja. */
+export const NIVELES = { poca: 20, media: 45 };
+
+function colaDe(sentido: Sentido, recientes: Cruce[], esperando: Fila[], minutos: number | null, ahora: number): Cola | null {
+  const ritmo = mediana(recientes.flatMap((c) => (c.metros ? [c.metros / ((c.cruzo - c.entro) / MIN)] : []))) ?? RITMO;
+  // La del medio: una sola marca equivocada no mueve la fila
+  const marca = mediana([...esperando, ...recientes].flatMap((f) => (f.metros !== undefined && ahora - f.entro < VALE_MARCA ? [f.metros] : [])));
+  const espera = esperando.length >= 2 ? (ahora - Math.min(...esperando.map((f) => f.entro))) / MIN : 0;
+  const demora = minutos ?? (espera >= 5 ? espera : marca === null ? null : marca / ritmo);
+  if (demora === null) return null;
+  return {
+    metros: Math.round(Math.min(LARGO[sentido], Math.max(MIN_COLA, marca ?? demora * ritmo))),
+    marcada: marca !== null,
+    nivel: demora <= NIVELES.poca ? "poca" : demora <= NIVELES.media ? "media" : "mucha",
+  };
+}
+
 /** `cruces` viene del más nuevo al más viejo. */
 export function resumir(sentido: Sentido, cruces: Cruce[], filas: Fila[], ahora: number): EstadoSentido {
   const propios = cruces.filter((c) => c.sentido === sentido);
@@ -32,16 +59,16 @@ export function resumir(sentido: Sentido, cruces: Cruce[], filas: Fila[], ahora:
 
   // Quien entró antes que alguien que ya cruzó se olvidó de avisar: no cuenta como que sigue esperando.
   const corte = Math.max(0, ...recientes.map((c) => c.entro));
-  const esperando = filas
-    .filter((f) => f.sentido === sentido && ahora - f.entro < MAX_FILA && f.entro > corte)
-    .map((f) => f.entro);
+  const esperando = filas.filter((f) => f.sentido === sentido && ahora - f.entro < MAX_FILA && f.entro > corte);
+  const minutos = m === null ? null : aMinutos(m);
 
   return {
-    minutos: m === null ? null : aMinutos(m),
+    minutos,
     cruces: recientes.length,
     ultimo: ultimo ? { cuando: ultimo.cruzo, tardo: aMinutos(ultimo.cruzo - ultimo.entro) } : null,
     enFila: esperando.length,
-    esperaDesde: esperando.length ? Math.min(...esperando) : null,
+    esperaDesde: esperando.length ? Math.min(...esperando.map((f) => f.entro)) : null,
+    cola: colaDe(sentido, recientes, esperando, minutos, ahora),
   };
 }
 
