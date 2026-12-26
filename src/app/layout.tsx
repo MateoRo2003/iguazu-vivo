@@ -34,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer>
           <span>De vecinos, no oficial</span>
           <nav aria-label="Información">
+            <Link href="/noticias">Noticias</Link>
             <Link href="/telefonos">Teléfonos</Link>
             <Link href="/metricas">Métricas</Link>
             <Link href="/terminos">Reglas</Link>

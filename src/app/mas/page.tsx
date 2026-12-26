@@ -13,7 +13,8 @@ export default function Mas() {
   return (
     <div className="columna">
       <h1>Ayuda y cuenta</h1>
-      <Link className="btn btn-principal btn-icono" href="/telefonos"><Icono n="telefono" /> Teléfonos útiles</Link>
+      <Link className="btn btn-principal btn-icono" href="/noticias"><Icono n="noticias" /> Noticias de Iguazú</Link>
+      <Link className="btn btn-borde btn-icono" href="/telefonos"><Icono n="telefono" /> Teléfonos útiles</Link>
       <Link className="btn btn-borde btn-icono" href="/reclamar"><Icono n="escribir" /> Hacer un reclamo</Link>
       <Link className="btn btn-borde btn-icono" href="/sugerencias"><Icono n="idea" /> Mandar una sugerencia</Link>
       <h2>Tenela como app</h2>

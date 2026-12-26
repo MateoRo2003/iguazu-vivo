@@ -7,10 +7,12 @@ import { pedir, textoError } from "@/lib/cliente";
 import { urlFoto, type EnCola, type Ref } from "@/lib/temas";
 import { mostrar } from "@/lib/telefono";
 import { duracion, plural } from "@/lib/textos";
+import { MEDIOS, type Escondida } from "@/lib/titulares";
 
 interface Datos {
   cola: EnCola[];
   buzon: EnBuzon[];
+  escondidas: Escondida[];
   bloqueados: { id: string; autor: string; cuando: number }[];
 }
 
@@ -108,6 +110,20 @@ export function Moderar() {
               </li>
             ))}
           </ul>
+          {datos.escondidas.length > 0 && (
+            <>
+              <h2>Noticias escondidas</h2>
+              <ul className="posts">
+                {datos.escondidas.map((e) => (
+                  <li key={e.id} className="post">
+                    <small>{MEDIOS[e.medio].nombre} · escondida hace {duracion(ahora - e.cuando)}</small>
+                    <p>{e.titulo}</p>
+                    <button className="btn btn-borde" disabled={ocupado} onClick={() => hacer({ accion: "mostrar", id: e.id })}>Volver a mostrar</button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {datos.bloqueados.length > 0 && (
             <>
               <h2>Cuentas bloqueadas</h2>

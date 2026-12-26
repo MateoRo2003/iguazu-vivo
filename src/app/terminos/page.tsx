@@ -14,13 +14,21 @@ export default function Terminos() {
 
       <h2>De dónde salen los datos</h2>
       <p>
-        Todo lo que se ve lo cargan las personas que usan la página. Puede estar desactualizado o equivocado. Usalo como una orientación, no
+        Los avisos, el puente y el foro los cargan las personas que usan la página. Puede estar desactualizado o equivocado. Usalo como una orientación, no
         para decidir algo urgente. <strong>En una emergencia llamá al 911, al 107 (ambulancia) o al 100 (bomberos).</strong> En <Link href="/telefonos">Teléfonos útiles</Link> hay más.
       </p>
 
       <p>
         Los barrios y los lugares útiles salen de OpenStreetMap y pueden tener errores. Si ves uno, <Link href="/sugerencias">avisanos</Link>.
       </p>
+
+      <h2>Noticias</h2>
+      <ul>
+        <li>En <Link href="/noticias">Noticias</Link> se ven los titulares que publican los medios de Iguazú y la Municipalidad, con el link a cada nota. No las escribimos ni las revisamos: lo que dicen es de cada medio.</li>
+        <li>No copiamos los textos ni las fotos.</li>
+        <li>Tratamos de no mostrar policiales ni accidentes. Se eligen por palabras y alguna se puede escapar.</li>
+        <li>Si sos de un medio y no querés aparecer, o ves una noticia que te perjudica, escribinos desde <Link href="/contacto">Contacto</Link>.</li>
+      </ul>
 
       <h2>Cómo se calcula el tiempo del puente</h2>
       <ul>

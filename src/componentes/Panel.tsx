@@ -89,6 +89,7 @@ export function Lista({ avisos, foro, filtro, ahora, cargado, onElegir, onReport
         </section>
       )}
       <button className="btn btn-principal" disabled={!cargado} onClick={onReportar}>Avisar algo</button>
+      <Link className="btn btn-borde btn-icono" href="/noticias"><Icono n="noticias" /> Noticias de Iguazú</Link>
       <Link className="btn btn-borde btn-icono" href="/reclamar"><Icono n="escribir" /> Hacer un reclamo</Link>
       <Link className="btn btn-borde btn-icono" href="/metricas"><Icono n="metricas" /> Ver las métricas</Link>
     </>

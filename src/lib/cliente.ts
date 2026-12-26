@@ -21,7 +21,7 @@ export const textoError = (e: unknown) => (e instanceof Error ? e.message : "Alg
 
 /** En el teléfono abre el menú de compartir; en la computadora, WhatsApp. */
 export async function compartir(texto: string, ruta = "") {
-  const todo = `${texto}\n${location.origin}${ruta}`;
+  const todo = `${texto}\n${/^https:/.test(ruta) ? ruta : location.origin + ruta}`;
   if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text: todo }).catch(() => {});
   else window.open(`https://wa.me/?text=${encodeURIComponent(todo)}`, "_blank", "noopener");
 }
