@@ -30,6 +30,8 @@ interface Tipo {
   cuadra?: boolean;
   /** No es un problema para arreglar: se borra al vencer y no queda anotado en las métricas dónde estuvo. */
   sinHistorial?: boolean;
+  /** Dura días y no apura: en el mapa aparece recién al acercarse. */
+  deCerca?: boolean;
 }
 
 export const TIPOS: Record<TipoReporte, Tipo> = {
@@ -42,9 +44,9 @@ export const TIPOS: Record<TipoReporte, Tipo> = {
   semaforo: { nombre: "Semáforo roto", icono: "semaforo", ayuda: "Está apagado o no cambia", grupo: "transito", dura: DIA },
   inundacion: { nombre: "Calle inundada", icono: "olas", ayuda: "El agua tapa la calle", grupo: "barrio", dura: 6 * HORA, cuadra: true },
   arbol: { nombre: "Árbol o cable caído", icono: "arbol", ayuda: "Tapa la calle o es un peligro. No te acerques a los cables", grupo: "barrio", dura: 12 * HORA },
-  bache: { nombre: "Bache", icono: "cono", ayuda: "Hay un pozo peligroso en la calle", grupo: "barrio", dura: 15 * DIA },
-  alumbrado: { nombre: "Luz de la calle rota", icono: "foco", ayuda: "La cuadra está a oscuras de noche", grupo: "barrio", dura: 7 * DIA },
-  basura: { nombre: "Basura acumulada", icono: "basura", ayuda: "No pasó el camión o hay un basural", grupo: "barrio", dura: 3 * DIA },
+  bache: { nombre: "Bache", icono: "cono", ayuda: "Hay un pozo peligroso en la calle", grupo: "barrio", dura: 15 * DIA, deCerca: true },
+  alumbrado: { nombre: "Luz de la calle rota", icono: "foco", ayuda: "La cuadra está a oscuras de noche", grupo: "barrio", dura: 7 * DIA, deCerca: true },
+  basura: { nombre: "Basura acumulada", icono: "basura", ayuda: "No pasó el camión o hay un basural", grupo: "barrio", dura: 3 * DIA, deCerca: true },
 };
 export const LISTA_TIPOS = Object.keys(TIPOS) as [TipoReporte, ...TipoReporte[]];
 

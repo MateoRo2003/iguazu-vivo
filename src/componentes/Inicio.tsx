@@ -305,6 +305,20 @@ export default function Inicio() {
     memoria.filtro = f;
     setFiltro(f);
   }
+  /** Si el mapa está en otro lado, "Ver 7 resultados" no mostraría ninguno. */
+  function encontrar(f: Filtro) {
+    const puntos = [
+      ...todos.filter((a) => pasa(f, a.tipo, a.reportes[0].barrio)).map((a) => a.reportes[0]),
+      ...foro.filter((p) => pasa(f, capaDe(p), p.lugar.barrio)).map((p) => p.lugar),
+    ].map((p): [number, number] => [p.lat, p.lng]);
+    if (!hayFiltro(f) || !puntos.length) return;
+    // Cuando la hoja ya bajó y el mapa volvió a su tamaño
+    setTimeout(() => {
+      const m = mapaRef.current;
+      m?.invalidateSize({ animate: false });
+      if (m && !puntos.some((p) => m.getBounds().contains(p))) m.fitBounds(puntos, { padding: [60, 60], maxZoom: 16 });
+    }, 60);
+  }
   function sumar(e: Extra[]) {
     memoria.extras = e;
     setExtras(e);
@@ -391,7 +405,9 @@ export default function Inicio() {
     if (r.tipo === "puente") return ir({ ver: "puente" });
     if (r.tipo === "turno") return router.push("/farmacias");
     // El barrio se suma a los problemas que ya estén filtrados
-    filtrar(r.tipo === "barrio" ? { ...filtro, barrio: r.id } : { ...filtro, capas: [r.capa] });
+    const f = r.tipo === "barrio" ? { ...filtro, barrio: r.id } : { ...filtro, capas: [r.capa] };
+    filtrar(f);
+    encontrar(f);
     cerrar();
   }
 
@@ -453,7 +469,7 @@ export default function Inicio() {
   return (
     <div className={`pantalla ver-${ver ?? "mapa"}`}>
       <Mapa
-        mapaRef={mapaRef} avisos={enMapa} foro={publicaciones} barrio={barrioVisto} trazos={trazos} elegido={elegido?.clave ?? null} resaltado={resaltado}
+        mapaRef={mapaRef} avisos={enMapa} foro={publicaciones} todo={hayFiltro(filtro)} barrio={barrioVisto} trazos={trazos} elegido={elegido?.clave ?? null} resaltado={resaltado}
         marcando={marcando && TIPOS[marcando].icono} destino={destino} encuadre={encuadre} puente={cartelAduana} colas={estado?.puente ?? null} ahora={ahora} yo={yo}
         verBarrios={extras.includes("barrios")} verTransito={extras.includes("transito")} sitios={sitios} sitio={sitio?.id ?? null}
         onBarrio={verBarrio} onSitio={verSitio} onSinTransito={() => avisar("No se pudo cargar el tránsito. Probá de nuevo más tarde.")}
@@ -462,15 +478,12 @@ export default function Inicio() {
       >
         <div className="arriba">
           <div className="buscar-fila">
-            <button className="abrir-buscador" onClick={() => ir({ ver: "buscar" })}><Icono n="buscar" /> Buscar calle, esquina o barrio</button>
-            <button className="chip" onClick={() => ir({ ver: "filtros" })}><Icono n="filtros" /> Filtrar</button>
+            <button className="abrir-buscador" onClick={() => ir({ ver: "buscar" })}><Icono n="buscar" /> Buscar calle o barrio</button>
+            <button className="abrir-filtros" aria-label="Qué ver en el mapa" onClick={() => ir({ ver: "filtros" })}><Icono n="filtros" /></button>
           </div>
-          {vistazo}
-          <Chips filtro={filtro} cuentas={cuentas} extras={extras} onCambio={filtrar} onExtras={sumar} onCapas={() => ir({ ver: "capas" })} />
+          <Chips filtro={filtro} extras={extras} onCambio={filtrar} onExtras={sumar} />
         </div>
-        <button className="ubicarme" onClick={ubicarme}>
-          <Icono n="ubicar" /> Dónde estoy
-        </button>
+        <button className="ubicarme" aria-label="Dónde estoy" title="Dónde estoy" onClick={ubicarme}><Icono n="ubicar" /></button>
         <div className="mensaje" role="status">{mensaje && <p>{mensaje}</p>}</div>
       </Mapa>
 
@@ -498,7 +511,7 @@ export default function Inicio() {
             <>
               <Solapas capas={ver === "capas"} onIr={(v) => ir({ ver: v })} onCerrar={cerrar} />
               {ver === "capas" ? <Capas extras={extras} onCambio={sumar} onBarrios={() => ir({ ver: "barrios" })} onCerrar={cerrar} />
-              : <Filtros filtro={filtro} cuentas={cuentas} onCambio={filtrar} onCerrar={cerrar} />}
+              : <Filtros filtro={filtro} cuentas={cuentas} onCambio={filtrar} onCerrar={() => { cerrar(); encontrar(filtro); }} />}
             </>
           ) : ver === "barrios" ? (
             <ListaBarrios cuantos={cuentas.barrio} onElegir={verBarrio} onCerrar={cerrar} />
@@ -553,16 +566,13 @@ export default function Inicio() {
             </>
           ) : (
             <>
-              <button className="asomar" onClick={() => ir({ ver: "avisos" })}>
-                <span>
-                  <strong>
-                    {hayFiltro(filtro) ? (cuentas.total ? plural(cuentas.total, "resultado") : "No hay nada de eso ahora")
-                    : todos.length ? `${plural(todos.length, "aviso")} ahora` : "Todo tranquilo por ahora"}
-                  </strong>
-                  <small>{hayFiltro(filtro) ? `Solo: ${resumen(filtro)}` : "Tocá una calle para avisar o escribir algo"}</small>
-                </span>
-                <Icono n="arriba" />
-              </button>
+              <div className="asomar">
+                <button onClick={() => ir({ ver: "avisos" })}>
+                  <small>{hayFiltro(filtro) ? `Solo: ${resumen(filtro)}` : "En la ciudad"}</small>
+                  <b>{!estado ? "…" : hayFiltro(filtro) ? (cuentas.total ? plural(cuentas.total, "resultado") : "No hay nada") : todos.length ? plural(todos.length, "aviso") : "Todo tranquilo"} <Icono n="arriba" /></b>
+                </button>
+                {vistazo}
+              </div>
               <div className="solo-ancho">{vistazo}{lista(false)}</div>
             </>
           )}

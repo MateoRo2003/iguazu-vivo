@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { colorDe, NIVELES, PARA_MARCAR, transito } from "@/lib/puente";
 import { duracion, largo, plural, tiempo } from "@/lib/textos";
@@ -40,35 +39,25 @@ function Tiempo({ sentido, e, ahora }: { sentido: Sentido; e: EstadoSentido; aho
   );
 }
 
-/** Lo primero que se ve en el inicio: el dato del puente, chico, y la entrada a las noticias. */
+/** El dato del puente en el inicio: chico, al lado de los avisos. */
 export function Vistazo({ estado, ahora, fila, onPuente }: { estado: Estado | null; ahora: number; fila: Fila | null; onPuente(): void }) {
   if (fila)
     return (
-      <div className="vistazo">
-        <button onClick={onPuente}>
-          <Icono n="puente" />
-          <span className="vistazo-fila">Estás en la fila {NOMBRE[fila.sentido]} hace <b>{duracion(ahora - fila.entro)}</b>. <u>Avisá cuando cruces</u></span>
-        </button>
-      </div>
-    );
-  return (
-    <div className="vistazo">
-      <button onClick={onPuente}>
-        <Icono n="puente" />
-        <span className="oculto">Demora en el puente.</span>
-        {SENTIDOS.map((s) => {
-          const e = estado?.puente[s];
-          const t = e && tiempo(e, ahora);
-          return (
-            <span key={s} className="vistazo-dato">
-              <small>{t && e.cola && <i className={colorDe(e)} />}{s === "ida" ? "A Foz" : "A Arg."}</small>
-              <b>{t ? `${t} min` : estado ? "sin datos" : "…"}</b>
-            </span>
-          );
-        })}
+      <button className="vistazo" onClick={onPuente}>
+        <small>En la fila {NOMBRE[fila.sentido]} hace {duracion(ahora - fila.entro)}</small>
+        <b><u>Avisá cuando cruces</u></b>
       </button>
-      <Link href="/noticias"><Icono n="noticias" /> Noticias</Link>
-    </div>
+    );
+  const datos = estado ? SENTIDOS.map((s) => ({ s, e: estado.puente[s], t: tiempo(estado.puente[s], ahora) })) : [];
+  return (
+    <button className="vistazo" onClick={onPuente}>
+      <small>Puente, en minutos</small>
+      <b>
+        {!estado ? "…" : !datos.some((d) => d.t) ? "Sin datos" : datos.map(({ s, e, t }) => (
+          <span key={s}>{t && e.cola && <i className={colorDe(e)} />}{s === "ida" ? "Foz" : "Arg."} {t ?? "–"}</span>
+        ))}
+      </b>
+    </button>
   );
 }
 

@@ -2,11 +2,12 @@
 
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import trazadas from "@/datos/calles-trazadas.json";
 import zona from "@/datos/zona-iguazu.json";
 import type { Punto } from "@/lib/geo";
 import { BARRIOS, barrioPorId, centroDeBarrio, colorear, conBarrio, hectareas } from "@/lib/barrios";
+import { agrupar } from "@/lib/cumulos";
 import { CLAVE_TRANSITO } from "@/lib/extras";
 import { tramo } from "@/lib/fila";
 import { capaDe } from "@/lib/filtros";
@@ -30,6 +31,8 @@ interface Props {
   avisos: Aviso[];
   /** Publicaciones del foro que hablan de una calle. */
   foro: EnMapa[];
+  /** Hay un filtro puesto: se ve todo lo que pasa el filtro, también de lejos. */
+  todo: boolean;
   /** Contorno del barrio que se está filtrando. Al cambiar, el mapa va ahí. */
   barrio: Linea | null;
   /** Cuadra que se pinta para un aviso, si corresponde. */
@@ -78,6 +81,12 @@ const AFUERA: Linea = [[-60, -120], [-60, 0], [20, 0], [20, -120]];
 
 /** Con menos zoom los nombres de los lugares se tapan entre sí. */
 const ZOOM_NOMBRES = 16;
+/** De lejos se ve solo lo urgente. Desde acá, también los baches, la basura y lo del foro. */
+const ZOOM_TODO = 16;
+/** Desde acá cada marca va por su lado. */
+const ZOOM_SUELTAS = 17;
+/** Píxeles entre dos marcas para que no se tapen. */
+const RADIO = 42;
 
 const centroDe = (a: Aviso): L.LatLngTuple => [
   a.reportes.reduce((s, r) => s + r.lat, 0) / a.reportes.length,
@@ -115,9 +124,10 @@ function datoDeFila(s: Sentido, e: EstadoSentido, ahora: number, onVerMas: () =>
 }
 
 export default function Mapa(p: Props) {
-  const { mapaRef, avisos, foro, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente, colas, ahora, yo, verBarrios, verTransito, sitios, sitio } = p;
+  const { mapaRef, avisos, foro, todo, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente, colas, ahora, yo, verBarrios, verTransito, sitios, sitio } = p;
   const caja = useRef<HTMLDivElement>(null);
-  const capas = useRef<Record<"barrios" | "sitios" | "barrio" | "cola" | "avisos" | "foro" | "resaltado" | "aduana" | "yo", L.LayerGroup> | null>(null);
+  const capas = useRef<Record<"barrios" | "sitios" | "barrio" | "cola" | "marcas" | "resaltado" | "aduana" | "yo", L.LayerGroup> | null>(null);
+  const [zoom, setZoom] = useState(14);
   const props = useRef(p);
   useEffect(() => void (props.current = p));
 
@@ -142,6 +152,7 @@ export default function Mapa(p: Props) {
     };
     const alZoom = () => {
       ancho();
+      setZoom(m.getZoom());
       m.getContainer().classList.toggle("de-cerca", m.getZoom() >= ZOOM_NOMBRES);
     };
     alZoom();
@@ -160,7 +171,7 @@ export default function Mapa(p: Props) {
     m.on("moveend", () => props.current.onMover(m.getCenter()));
 
     const capa = () => L.layerGroup().addTo(m);
-    capas.current = { barrios: capa(), sitios: capa(), barrio: capa(), cola: capa(), yo: capa(), resaltado: capa(), foro: capa(), avisos: capa(), aduana: capa() };
+    capas.current = { barrios: capa(), sitios: capa(), barrio: capa(), cola: capa(), yo: capa(), resaltado: capa(), marcas: capa(), aduana: capa() };
     mapaRef.current = m;
     const ro = new ResizeObserver(() => m.invalidateSize({ animate: false }));
     ro.observe(caja.current!);
@@ -304,10 +315,45 @@ export default function Mapa(p: Props) {
   }, [mapaRef, barrio]);
 
   useEffect(() => {
-    const c = capas.current!.foro.clearLayers();
-    // Varias sobre la misma cuadra: un solo globo con la cantidad
+    const c = capas.current!.marcas.clearLayers();
+    const m = mapaRef.current!;
+    const deCerca = todo || zoom >= ZOOM_TODO;
+    interface Marca { donde: L.LatLng; x: number; y: number; grupo: string; poner(): void }
+    const marcas: Marca[] = [];
+    const sumar = (en: L.LatLngExpression, grupo: string, poner: () => void) => {
+      const donde = L.latLng(en);
+      const { x, y } = m.project(donde, zoom);
+      marcas.push({ donde, x, y, grupo, poner });
+    };
+
+    for (const a of avisos) {
+      const { icono, deCerca: menor } = TIPOS[a.tipo];
+      const esElegido = a.clave === elegido;
+      if (menor && !deCerca && !esElegido) continue;
+      const barrio = barrioPorId(a.zona);
+      // Sin clic propio: así se puede seguir tocando las calles de un barrio pintado
+      if (barrio) L.polygon(barrio.borde.map(([lng, lat]) => [lat, lng]), { className: `zona ${a.tipo}`, interactive: false }).addTo(c);
+      const apagado = porIrse(a, ahora) ? "por-irse" : "";
+      const firme = a.zona || a.reportes[0].confirmaciones >= PARA_CONFIRMAR ? "firme" : "";
+      const poner = () => {
+        if (trazos[a.clave]) L.polyline(trazos[a.clave], { className: `trazo ${a.tipo} ${apagado}`, interactive: false }).addTo(c);
+        alActivar(
+          L.marker(centroDe(a), {
+            icon: L.divIcon({ className: `pin ${a.tipo} ${firme} ${apagado} ${esElegido ? "elegido" : ""}`, html: svg(icono), iconSize: [36, 36] }),
+            zIndexOffset: a.zona || esElegido ? 500 : 0,
+          }),
+          titulo(a),
+          () => props.current.onElegir(a.clave),
+        ).addTo(c);
+      };
+      // El barrio pintado y el que se está mirando no se juntan con nada
+      if (barrio || esElegido) poner();
+      else sumar(centroDe(a), TIPOS[a.tipo].grupo, poner);
+    }
+
+    // Varias publicaciones sobre la misma cuadra: un solo globo
     const lugares = new Map<string, EnMapa[]>();
-    for (const x of foro) {
+    for (const x of deCerca ? foro : []) {
       const k = `${x.lugar.lat},${x.lugar.lng}`;
       lugares.set(k, [...(lugares.get(k) ?? []), x]);
     }
@@ -315,42 +361,29 @@ export default function Mapa(p: Props) {
       const { lugar } = xs[0];
       // Si son de distintos temas, el globo común del foro
       const capa = xs.every((x) => capaDe(x) === capaDe(xs[0])) ? capaDe(xs[0]) : "foro";
-      const icono = capa === "foro" ? "foro" : TEMAS[capa].icono;
       const clase = claseDe(xs[0].tema, xs[0].clase);
-      alActivar(
+      sumar(lugar, "foro", () => alActivar(
         L.marker(lugar, {
-          icon: L.divIcon({ className: `globo ${capa}`, html: `${svg(icono)}${xs.length > 1 ? `<b>${xs.length}</b>` : ""}`, iconSize: [34, 30], iconAnchor: [17, 38] }),
+          icon: L.divIcon({ className: `globo ${capa}`, html: svg(capa === "foro" ? "foro" : TEMAS[capa].icono), iconSize: [32, 28], iconAnchor: [16, 36] }),
         }),
         `${xs.length > 1 ? plural(xs.length, "publicación", "publicaciones") : `${clase ? `${clase.nombre}: ` : ""}${xs[0].titulo}`}, en ${lugar.nombre}`,
         () => props.current.onForo(lugar),
-      ).addTo(c);
+      ).addTo(c));
     }
-  }, [foro]);
 
-  useEffect(() => {
-    const c = capas.current!.avisos.clearLayers();
-    for (const a of avisos) {
-      const barrio = barrioPorId(a.zona);
-      // Sin clic propio: así se puede seguir tocando las calles de un barrio pintado
-      if (barrio) L.polygon(barrio.borde.map(([lng, lat]) => [lat, lng]), { className: `zona ${a.tipo}`, weight: 2, interactive: false }).addTo(c);
-      const apagado = porIrse(a, ahora) ? "por-irse" : "";
-      if (trazos[a.clave]) L.polyline(trazos[a.clave], { className: `trazo ${a.tipo} ${apagado}`, interactive: false }).addTo(c);
-      const n = a.reportes[0].confirmaciones;
-      const clase = a.zona || n >= PARA_CONFIRMAR ? "firme" : n === 0 ? "tenue" : "";
+    for (const g of agrupar(marcas, zoom >= ZOOM_SUELTAS ? 0 : RADIO)) {
+      if (g.length === 1) {
+        g[0].poner();
+        continue;
+      }
+      const limites = L.latLngBounds(g.map((x) => x.donde));
       alActivar(
-        L.marker(centroDe(a), {
-          icon: L.divIcon({
-            className: `pin ${a.tipo} ${clase} ${apagado} ${a.clave === elegido ? "elegido" : ""}`,
-            html: `${svg(TIPOS[a.tipo].icono)}${a.zona ? `<b>${a.reportes.length}</b>` : ""}`,
-            iconSize: [42, 42],
-          }),
-          zIndexOffset: a.zona ? 500 : 0,
-        }),
-        titulo(a),
-        () => props.current.onElegir(a.clave),
+        L.marker(limites.getCenter(), { icon: L.divIcon({ className: `monton ${g.every((x) => x.grupo === g[0].grupo) ? `de-${g[0].grupo}` : ""}`, html: String(g.length), iconSize: [38, 38] }) }),
+        `${g.length} avisos juntos. Acercar`,
+        () => !props.current.marcando && m.fitBounds(limites, { padding: [70, 70], maxZoom: ZOOM_SUELTAS }),
       ).addTo(c);
     }
-  }, [avisos, trazos, elegido, ahora]);
+  }, [mapaRef, avisos, foro, todo, trazos, elegido, ahora, zoom]);
 
   useEffect(() => {
     const c = capas.current!.resaltado.clearLayers();

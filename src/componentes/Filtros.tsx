@@ -2,7 +2,7 @@
 
 import { BARRIOS, barrioPorId } from "@/lib/barrios";
 import { CAPAS_FORO, conCapa, hayFiltro, iconoCapa, nombreCapa, SIN_FILTRO, type Capa, type contar, type Filtro } from "@/lib/filtros";
-import { conExtra, iconoExtra, nombreExtra, type Extra } from "@/lib/extras";
+import { conExtra, nombreExtra, type Extra } from "@/lib/extras";
 import { GRUPOS, LISTA_TIPOS, TIPOS } from "@/lib/tipos";
 import { plural } from "@/lib/textos";
 import { Icono } from "./Icono";
@@ -15,35 +15,20 @@ interface Props {
   onCambio(f: Filtro): void;
 }
 
-const CAPAS: Capa[] = [...LISTA_TIPOS, ...CAPAS_FORO];
 const POR_NOMBRE = [...BARRIOS].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
 
-/** Atajos arriba del mapa: lo que hay ahora. El resto está en "Filtrar". */
-export function Chips({ filtro, cuentas, extras, onCambio, onExtras, onCapas }: Props & { extras: Extra[]; onExtras(e: Extra[]): void; onCapas(): void }) {
+/** Arriba del mapa va solo lo que está puesto, para poder sacarlo. Lo demás se elige en "Qué ver en el mapa". */
+export function Chips({ filtro, extras, onCambio, onExtras }: Pick<Props, "filtro" | "onCambio"> & { extras: Extra[]; onExtras(e: Extra[]): void }) {
   const barrio = barrioPorId(filtro.barrio);
+  if (!hayFiltro(filtro) && !extras.length) return null;
+  const chip = (clave: string, nombre: string, sacar: () => void) => (
+    <button key={clave} className="chip" aria-label={`Sacar ${nombre}`} onClick={sacar}>{nombre} <Icono n="cerrar" /></button>
+  );
   return (
-    <div className="chips" role="group" aria-label="Qué mostrar en el mapa">
-      {(hayFiltro(filtro) || cuentas.total > 0) && <button className="chip" aria-pressed={!hayFiltro(filtro)} onClick={() => onCambio(SIN_FILTRO)}>Todo</button>}
-      {barrio && (
-        <button className="chip" aria-pressed aria-label={`Quitar el filtro de ${barrio.nombre}`} onClick={() => onCambio({ ...filtro, barrio: null })}>
-          {barrio.nombre} <Icono n="cerrar" />
-        </button>
-      )}
-      {CAPAS.map((c) => {
-        const n = cuentas.capa(c);
-        const puesto = filtro.capas.includes(c);
-        return (n > 0 || puesto) && (
-          <button key={c} className="chip" aria-pressed={puesto} onClick={() => onCambio(conCapa(filtro, c))}>
-            <Icono n={iconoCapa(c)} /> {nombreCapa(c)} <b>{n}</b>
-          </button>
-        );
-      })}
-      {(["barrios", ...extras.filter((e) => e !== "barrios")] as Extra[]).map((e) => (
-        <button key={e} className="chip" aria-pressed={extras.includes(e)} onClick={() => onExtras(conExtra(extras, e))}>
-          <Icono n={iconoExtra(e)} /> {nombreExtra(e)}{extras.includes(e) && <Icono n="cerrar" />}
-        </button>
-      ))}
-      <button className="chip" onClick={onCapas}><Icono n="mas" /> Más para ver</button>
+    <div className="chips" role="group" aria-label="Lo que elegiste ver">
+      {barrio && chip("barrio", barrio.nombre, () => onCambio({ ...filtro, barrio: null }))}
+      {filtro.capas.map((c) => chip(c, nombreCapa(c), () => onCambio(conCapa(filtro, c))))}
+      {extras.map((e) => chip(`+${e}`, nombreExtra(e), () => onExtras(conExtra(extras, e))))}
     </div>
   );
 }
@@ -81,7 +66,7 @@ export function Filtros({ filtro, cuentas, onCambio, onCerrar }: Props & { onCer
           })}
         </select>
       </div>
-      <p className="nota">Tocá uno o varios para ver solo eso. Si no elegís ninguno, se ve todo.</p>
+      <p className="nota">Tocá uno o varios para ver solo eso. Si no elegís ninguno, de lejos se ve lo urgente y al acercar el mapa aparece todo.</p>
       {LISTA_GRUPOS.map((g) => (
         <section key={g} className="grupo">
           <h3>{GRUPOS[g]}</h3>
