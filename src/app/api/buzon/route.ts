@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { db } from "@/lib/almacen";
+import { dbReal } from "@/lib/almacen";
 import { accionSuelta } from "@/lib/api";
 import { LARGO_BUZON as L, LISTA_TEMAS_BUZON } from "@/lib/buzon";
 import { sugerir } from "@/lib/recibir";
@@ -16,4 +16,4 @@ const Cuerpo = z.object({
   ]).optional(),
 });
 
-export const POST = (req: Request) => accionSuelta(req, Cuerpo, async (d, p) => void (await sugerir(db, p, d)));
+export const POST = (req: Request) => accionSuelta(req, Cuerpo, async (d, p) => void (await sugerir(dbReal, p, d)));

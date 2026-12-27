@@ -4,7 +4,6 @@ import Link from "next/link";
 import { signIn, signOut } from "next-auth/react";
 import { useState } from "react";
 import { pedir, textoError, useYo } from "@/lib/cliente";
-import { DEMO } from "@/lib/modo";
 import { LARGO, type Yo } from "@/lib/temas";
 import { Grupo, Renglon } from "./Menu";
 
@@ -12,7 +11,7 @@ export const BotonGoogle = ({ destino }: { destino: string }) => (
   <button className="btn btn-principal" onClick={() => signIn("google", { callbackUrl: destino })}>Entrar con Google</button>
 );
 
-export const PedirEntrar = ({ volver, para }: { volver: string; para: string }) => DEMO ? <p className="caja">Es una demostración: acá el foro es solo para leer.</p> : (
+export const PedirEntrar = ({ volver, para }: { volver: string; para: string }) => (
   <p className="caja">
     Para leer no hace falta cuenta. Para {para} tenés que entrar con Google. Los demás no ven tu nombre ni tu correo.{" "}
     <Link href={`/entrar?callbackUrl=${encodeURIComponent(volver)}`}>Entrar</Link>
@@ -57,7 +56,6 @@ export function CuentaEnMenu() {
     <Grupo titulo="Tu cuenta del foro">
       {!yo ? <Renglon icono="persona" titulo="Cargando…" />
         : yo.entro ? <Renglon icono="persona" titulo={yo.apodo ?? "Elegí tu apodo"} detalle="Cambiar el apodo o salir" href="/mas/cuenta" />
-        : DEMO ? <Renglon icono="persona" titulo="Sin cuenta" detalle="En la demostración, el foro es solo para leer" />
         : <Renglon icono="persona" titulo="Entrar con Google" detalle="Solo para escribir en el foro" href="/entrar?callbackUrl=%2Fmas" />}
       {yo?.admin && <Renglon icono="listo" titulo="Administrar" detalle={`${yo.cola} del foro por revisar, ${yo.buzon ?? 0} sugerencias`} href="/moderar" />}
     </Grupo>

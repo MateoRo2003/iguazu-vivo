@@ -8,7 +8,7 @@ export type ReporteGuardado = Omit<Reporte, "vence" | "confirmaciones"> & { quie
 export type Votos = Record<string, number>;
 
 export const venceEn = (r: ReporteGuardado, votos: Votos) =>
-  Math.min(votos[`${r.id}:vence`] ?? r.creado + TIPOS[r.tipo].dura, r.creado + (TIPOS[r.tipo].tope ?? Infinity));
+  Math.min(Math.max(votos[`${r.id}:vence`] ?? 0, r.creado + TIPOS[r.tipo].dura), r.creado + (TIPOS[r.tipo].tope ?? Infinity));
 
 const clave = (r: { tipo: TipoReporte; barrio: string | null }) => `${r.tipo}|${r.barrio}`;
 

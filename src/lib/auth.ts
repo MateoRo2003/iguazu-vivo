@@ -1,7 +1,6 @@
 import { getServerSession, type NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import { ADMINS, ES_DESARROLLO, HAY_GOOGLE, huella } from "./config";
-import { DEMO } from "./modo";
 import type { Usuario } from "./foro";
 
 export const authOptions: NextAuthOptions = {
@@ -13,7 +12,7 @@ export const authOptions: NextAuthOptions = {
 };
 
 /** En desarrollo sin credenciales de Google, entrás como un usuario local para poder probar. */
-export const LOGIN_LOCAL = ES_DESARROLLO && !HAY_GOOGLE && !DEMO;
+export const LOGIN_LOCAL = ES_DESARROLLO && !HAY_GOOGLE;
 
 export async function usuarioActual(): Promise<Usuario | null> {
   if (LOGIN_LOCAL) return { id: huella("usuario", "local@desarrollo"), admin: true };

@@ -99,19 +99,24 @@ const AHORA: [TipoReporte, string, number, number][] = [
 ];
 
 /** El lugar de cada uno no cambia: se calcula una sola vez. */
-let lugares: Omit<ReporteGuardado, "creado">[] | null = null;
+let lugares: Omit<ReporteGuardado, "creado" | "id">[] | null = null;
+/** Cambia cada día: si alguien avisa que uno ya no está, al otro día vuelve. */
+const idAviso = (i: number, t: number) => idDe(`aviso:${i}:${diaDe(t)}`);
 const enElMapa = () => (lugares ??= AHORA.map(([tipo, barrio], i) => {
   const { porBarrio } = TIPOS[tipo];
   const p = puntoEn(barrio, azar(`aviso:${i}`), !porBarrio);
-  return { id: idDe(`aviso:${i}`), tipo, barrio, lat: Number(p.lat.toFixed(5)), lng: Number(p.lng.toFixed(5)), lugar: porBarrio ? null : lugarDe(p), quien: "demo" };
+  return { tipo, barrio, lat: Number(p.lat.toFixed(5)), lng: Number(p.lng.toFixed(5)), lugar: porBarrio ? null : lugarDe(p), quien: "demo" };
 }));
 
 async function ponerAvisos(db: Almacen, ahora: number) {
-  await Promise.all(enElMapa().flatMap((r, i) => [
-    db.hset("reportes", r.id, { ...r, creado: ahora - AHORA[i][2] * MIN } satisfies ReporteGuardado),
-    db.hset("votos", `${r.id}:si`, AHORA[i][3]),
-    db.hdel("votos", `${r.id}:vence`),
-  ]));
+  await db.hdel("reportes", ...AHORA.map((_, i) => idAviso(i, ahora - DIA)));
+  await Promise.all(enElMapa().flatMap((r, i) => {
+    const id = idAviso(i, ahora);
+    return [
+      db.hset("reportes", id, { ...r, id, creado: ahora - AHORA[i][2] * MIN } satisfies ReporteGuardado),
+      db.hset("votos", `${id}:si`, AHORA[i][3]),
+    ];
+  }));
 }
 
 // ===== Puente =====
@@ -257,7 +262,7 @@ async function ponerForo(db: Almacen, ahora: number) {
 
 // ===== Todo junto =====
 
-/** `primera`: el foro se carga una sola vez. Lo demás se rehace con la hora de ahora, sin tocar lo que hizo quien está probando. */
+/** `primera`: el foro se carga una sola vez. Lo demás se rehace con la hora de ahora. */
 export async function sembrar(db: Almacen, ahora: number, primera: boolean) {
   await Promise.all([ponerAvisos(db, ahora), ponerPuente(db, ahora), primera && ponerForo(db, ahora)]);
   const { reportes } = await estado(db, ahora);

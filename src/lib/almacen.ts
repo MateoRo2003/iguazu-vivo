@@ -1,6 +1,7 @@
 // Guardado: Upstash Redis en producción, memoria en desarrollo (se pierde al reiniciar).
 
 import { Redis } from "@upstash/redis";
+import { conPrefijo, juntar } from "./juntar";
 import { DEMO } from "./modo";
 
 export interface Almacen {
@@ -105,9 +106,9 @@ export function memoria(): Almacen {
   };
 }
 
-const g = globalThis as unknown as { __almacenIguazu?: Almacen };
+const g = globalThis as unknown as { __almacenIguazu?: Almacen; __mezclaIguazu?: Almacen };
 
-/** La demostración no toca los avisos, el puente ni el foro de verdad. Los datos se cargan aparte, para no sumarle peso a la página real. */
+/** Los datos de prueba, en memoria. Se cargan aparte, para no sumarle peso a la página normal. */
 function demostracion(): Almacen {
   const m = memoria();
   let lleno: Promise<Almacen> | undefined;
@@ -117,7 +118,7 @@ function demostracion(): Almacen {
   ) as unknown as Almacen;
 }
 
-const real = redis();
-export const db: Almacen = (DEMO ? null : real) ?? (g.__almacenIguazu ??= DEMO ? demostracion() : memoria());
-/** Las noticias y las farmacias de turno son reales también en la demostración: usan lo ya guardado, así no se les pide de más a los medios. */
-export const dbReal: Almacen = real ?? db;
+/** Lo que no cambia en la demostración: noticias, farmacias de turno y sugerencias. */
+export const dbReal: Almacen = redis() ?? (g.__almacenIguazu ??= memoria());
+/** En la demostración, lo que hace la gente se guarda con otro nombre: al volver a la página normal se arranca de cero. */
+export const db: Almacen = DEMO ? (g.__mezclaIguazu ??= juntar(demostracion(), conPrefijo(dbReal, "prueba:"))) : dbReal;

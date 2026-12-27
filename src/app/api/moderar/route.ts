@@ -20,11 +20,11 @@ const Cuerpo = z.discriminatedUnion("accion", [
 export const POST = (req: Request) =>
   accionConCuenta(req, Cuerpo, async (d, u) => {
     if (d.accion === "desbloquear") await desbloquear(db, u, d.id);
-    else if (d.accion === "leida") await sacarDelBuzon(db, u, d.id);
-    else if (d.accion === "esconder") await esconder(db, u, d.ids);
-    else if (d.accion === "mostrar") await mostrarDeNuevo(db, u, d.id);
+    else if (d.accion === "leida") await sacarDelBuzon(dbReal, u, d.id);
+    else if (d.accion === "esconder") await esconder(dbReal, u, d.ids);
+    else if (d.accion === "mostrar") await mostrarDeNuevo(dbReal, u, d.id);
     else if (d.accion === "turnos") await cargarTurnos(dbReal, u, d.mes, d.dias);
     else if (d.accion !== "ver") await moderar(db, u, d.ref, d.accion);
-    const [c, b, e, turnos] = await Promise.all([cola(db, u), buzon(db, u), escondidas(db, u), turnosCargados(dbReal)]);
+    const [c, b, e, turnos] = await Promise.all([cola(db, u), buzon(dbReal, u), escondidas(dbReal, u), turnosCargados(dbReal)]);
     return { ...c, buzon: b, escondidas: e, turnos };
   });
