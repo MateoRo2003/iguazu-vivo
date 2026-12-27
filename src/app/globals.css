@@ -84,8 +84,21 @@ body:has(.pantalla), body:has(.noticias) { height: 100dvh; overflow: hidden; ove
 .trazo.por-irse { stroke-opacity: .35; }
 .pin.por-irse { opacity: .55; }
 .poca { --nivel: #1f9a4d; } .media { --nivel: #ee8a00; } .mucha { --nivel: #d3201f; }
+.dudosa { --nivel: #7d746b; }
+.cola.dudosa { stroke-dasharray: 2 11; }
 .cola-borde { stroke: #fff; stroke-width: 12; }
 .cola { stroke: var(--nivel); stroke-width: 7; }
+.cola-toque { stroke-opacity: 0; stroke-width: 30; }
+.leaflet-fade-anim .globo-fila.leaflet-popup { transition: none; }
+.globo-fila .leaflet-popup-content-wrapper { border-radius: 14px; color: var(--tinta); box-shadow: 0 2px 12px rgb(0 0 0 / .3); }
+.globo-fila .leaflet-popup-content { margin: 12px 16px; font: 400 .92rem/1.4 var(--letra-base); }
+.globo-fila .leaflet-popup-close-button { width: 40px !important; height: 40px !important; font-size: 22px !important; line-height: 40px !important; color: var(--suave) !important; }
+.dato-fila h3 { padding-right: 24px; font-size: .92rem; font-weight: 700; }
+.dato-fila strong { display: block; font-size: 1.6rem; font-weight: 900; line-height: 1.25; }
+.dato-fila strong::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--nivel); vertical-align: .1em; }
+.dato-fila p { margin: 0 !important; color: var(--suave); }
+/* En la pantalla del puente ya está todo abajo */
+.ver-puente .dato-fila .enlace { display: none; }
 .mapa .cola-fin { z-index: 1; }
 .cola-fin i { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--nivel); border: 3px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
 .cola-fin div { position: absolute; top: 50%; left: 24px; transform: translateY(-50%); width: max-content; display: grid; padding: 4px 9px; background: #fff; color: var(--tinta); border-left: 5px solid var(--nivel); border-radius: 7px; box-shadow: 0 1px 5px rgb(0 0 0 / .35); }

@@ -6,6 +6,8 @@ import { HORA, MIN, type Cola, type EstadoSentido, type Fila, type Sentido } fro
 export const VENTANA = 30 * MIN;
 /** Una fila sin "crucé" se descarta a las 4 horas. */
 export const MAX_FILA = 4 * HORA;
+/** Después de cruzar, cada teléfono espera esto para volver a la misma fila. Tiene que ser más que VENTANA. */
+export const DESCANSO = HORA;
 /** Menos de esto es un toque por error, no un cruce. */
 export const MIN_CRUCE = MIN;
 
@@ -50,6 +52,9 @@ function colaDe(sentido: Sentido, recientes: Cruce[], esperando: Fila[], minutos
   };
 }
 
+/** Color con que se muestra la fila. */
+export const colorDe = (e: EstadoSentido) => (e.confirmado ? e.cola!.nivel : "dudosa");
+
 /** `cruces` viene del más nuevo al más viejo. */
 export function resumir(sentido: Sentido, cruces: Cruce[], filas: Fila[], ahora: number): EstadoSentido {
   const propios = cruces.filter((c) => c.sentido === sentido);
@@ -69,6 +74,8 @@ export function resumir(sentido: Sentido, cruces: Cruce[], filas: Fila[], ahora:
     enFila: esperando.length,
     esperaDesde: esperando.length ? Math.min(...esperando.map((f) => f.entro)) : null,
     cola: colaDe(sentido, recientes, esperando, minutos, ahora),
+    // Cada teléfono cuenta una vez: no puede volver a la misma fila hasta una hora después de cruzar
+    confirmado: recientes.length + esperando.length >= 2,
   };
 }
 

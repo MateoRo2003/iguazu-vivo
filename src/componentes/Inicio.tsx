@@ -8,10 +8,11 @@ import type { Resultado } from "@/lib/buscar";
 import type { Extra } from "@/lib/extras";
 import { CAPAS_FORO, capaDe, contar, hayFiltro, pasa, resumen, SIN_FILTRO, type Filtro } from "@/lib/filtros";
 import { compartir } from "@/lib/cliente";
-import { metrosDe, tramo } from "@/lib/fila";
+import { metrosDe, noPuedeCruzar, noPuedeEntrar, tramo } from "@/lib/fila";
 import { distancia, type Punto } from "@/lib/geo";
 import { lugarPorId, LUGARES } from "@/lib/lugares";
 import { avisos as armarAvisos, titulo } from "@/lib/reportes";
+import { DEMO } from "@/lib/modo";
 import type { EnMapa } from "@/lib/temas";
 import { duracion, plural, textoCompartir, tiempo } from "@/lib/textos";
 import { conReciente, guardarRecientes, leerRecientes } from "@/lib/sugerencias";
@@ -228,7 +229,24 @@ export default function Inicio() {
     avisar(f === "bloqueada" ? "La ubicación está bloqueada. Activala para esta página en los permisos del navegador." : "No pudimos ver tu ubicación. Fijate que esté prendida en el teléfono.");
 
   // ===== Puente =====
-  async function entrar(sentido: Sentido) {
+  /** Revisa acá, en el teléfono, que la persona esté donde dice: la ubicación no se manda. */
+  function desdeElPuente(porQueNo: (p: Punto) => string | null, seguir: () => void) {
+    // En la demostración se prueba desde cualquier lado
+    if (DEMO) return seguir();
+    avisar("Viendo dónde estás…");
+    pedir({
+      listo(p) {
+        if (p.precision > 150) return avisar("Tu ubicación es muy aproximada. Esperá unos segundos y probá de nuevo.");
+        const no = porQueNo(p);
+        if (no) avisar(no);
+        else seguir();
+      },
+      fallo: sinUbicacion,
+    });
+  }
+  const entrar = (sentido: Sentido) => desdeElPuente((p) => noPuedeEntrar(sentido, p), () => void sumarse(sentido));
+  const cruzar = () => desdeElPuente((p) => noPuedeCruzar(propio.fila!.sentido, p), () => void contarCruce());
+  async function sumarse(sentido: Sentido) {
     const d = await mandar<{ fila: Fila }>("puente", { accion: "entrar", sentido });
     if (!d) return;
     setPropio((p) => ({ ...p, fila: d.fila }));
@@ -251,7 +269,7 @@ export default function Inicio() {
       fallo: sinUbicacion,
     });
   }
-  async function cruzar() {
+  async function contarCruce() {
     const d = await mandar<{ tardo: number }>("puente", { accion: "cruzar" });
     if (!d) return;
     setPropio((p) => ({ ...p, fila: null }));

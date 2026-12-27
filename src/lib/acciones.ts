@@ -7,7 +7,7 @@ import { LARGO } from "./fila";
 import { distancia, type Punto } from "./geo";
 import { enIguazu, lugarDe } from "./calles";
 import { anotarAviso, anotarResuelto, anotarUso } from "./metricas";
-import { MAX_FILA, MIN_CRUCE, PARA_MARCAR, resumir, type Cruce } from "./puente";
+import { DESCANSO, MAX_FILA, MIN_CRUCE, PARA_MARCAR, resumir, type Cruce } from "./puente";
 import { venceEn, vigentes, type ReporteGuardado, type Votos } from "./reportes";
 import { DIA, MIN, TIPOS, type Estado, type Fila, type Sentido, type TipoReporte } from "./tipos";
 
@@ -63,8 +63,11 @@ export async function estado(db: Almacen, ahora = Date.now()): Promise<Estado> {
 
 // ===== Puente =====
 
+const pasoDe = (p: Persona, s: Sentido) => `puente:paso:${s}:${p.dispositivo}`;
+
 export async function entrarFila(db: Almacen, p: Persona, sentido: Sentido, ahora = Date.now()): Promise<Fila> {
   await limitar(db, p, "puente");
+  if (await db.tomar(pasoDe(p, sentido))) throw new Aviso("Ya cruzaste para ese lado hace menos de una hora. Cada teléfono cuenta una vez por hora.", 409);
   const fila: Fila = { sentido, entro: ahora };
   await db.hset(K.fila, p.dispositivo, fila);
   return fila;
@@ -78,6 +81,7 @@ export async function cruzar(db: Almacen, p: Persona, ahora = Date.now()): Promi
   // Si tocó dos veces, solo el primero borra la fila y guarda el cruce
   if ((await db.hdel(K.fila, p.dispositivo)) === 1) {
     const cruce: Cruce = { sentido: fila.sentido, entro: fila.entro, cruzo: ahora, ...(fila.metros !== undefined && { metros: fila.metros }) };
+    await db.guardar(pasoDe(p, fila.sentido), "si", DESCANSO / 1000);
     await db.lpush(K.cruces, cruce); // sin vencimiento: es la base del historial de la etapa 3
   }
   return { tardo };

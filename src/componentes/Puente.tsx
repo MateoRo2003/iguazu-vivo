@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { NIVELES, PARA_MARCAR, transito } from "@/lib/puente";
+import { colorDe, NIVELES, PARA_MARCAR, transito } from "@/lib/puente";
 import { duracion, largo, plural, tiempo } from "@/lib/textos";
 import { MIN, type Estado, type EstadoSentido, type Fila, type Sentido } from "@/lib/tipos";
 import { Icono } from "./Icono";
@@ -33,7 +33,8 @@ function Tiempo({ sentido, e, ahora }: { sentido: Sentido; e: EstadoSentido; aho
           {crece ? `Está creciendo: hay gente hace ${duracion(espera)}` : `${plural(e.enFila, "persona")} en la fila`}
         </p>
       )}
-      {e.cola && <p className="detalle"><i className={`muestra ${e.cola.nivel}`} /> {e.cola.marcada ? "Llega a" : "Llegaría a"} {largo(e.cola.metros)} de la Aduana</p>}
+      {e.cola && <p className="detalle"><i className={`muestra ${colorDe(e)}`} /> {e.cola.marcada ? "Llega a" : "Llegaría a"} {largo(e.cola.metros)} de la Aduana</p>}
+      {!e.confirmado && (t || e.cola) && <p className="detalle"><b>Sin confirmar:</b> lo dice una sola persona</p>}
       {!t && <a className="btn btn-linea transito" href={transito(sentido)} target="_blank" rel="noreferrer">Ver tránsito en Google Maps</a>}
     </div>
   );
@@ -60,7 +61,7 @@ export function Vistazo({ estado, ahora, fila, onPuente }: { estado: Estado | nu
           const t = e && tiempo(e, ahora);
           return (
             <span key={s} className="vistazo-dato">
-              <small>{t && e.cola && <i className={e.cola.nivel} />}{s === "ida" ? "A Foz" : "A Arg."}</small>
+              <small>{t && e.cola && <i className={colorDe(e)} />}{s === "ida" ? "A Foz" : "A Arg."}</small>
               <b>{t ? `${t} min` : estado ? "sin datos" : "…"}</b>
             </span>
           );
@@ -113,6 +114,7 @@ export function Puente({ estado, ahora, fila, ocupado, onEntrar, onMarcar, onCru
       ) : eligiendo ? (
         <>
           <p className="en-fila">¿Para qué lado vas?</p>
+          <p className="detalle">Tu teléfono revisa que estés en la ruta. La ubicación no se manda.</p>
           <div className="botones">
             {SENTIDOS.map((s) => (
               <button key={s} className="btn btn-claro" disabled={ocupado} onClick={() => { setEligiendo(false); onEntrar(s); }}>
@@ -150,9 +152,13 @@ export function ComoFunciona() {
         <li><i className="muestra poca" /> Hasta {NIVELES.poca} minutos</li>
         <li><i className="muestra media" /> Hasta {NIVELES.media} minutos</li>
         <li><i className="muestra mucha" /> Más de {NIVELES.media} minutos</li>
+        <li><i className="muestra dudosa" /> Sin confirmar: lo dice una sola persona</li>
       </ul>
       <p className="nota">
         Muestra hasta dónde llega la fila. Quien recién entra la marca con “La fila termina acá”. Si nadie la marcó, la calculamos con los minutos de demora y dice “aprox.”.
+      </p>
+      <p className="nota">
+        Para que nadie invente filas, solo se puede avisar desde la ruta al puente, y cada teléfono cuenta una vez por hora para cada lado.
       </p>
       <p className="nota">Si vas manejando, que lo toque quien te acompaña.</p>
     </>

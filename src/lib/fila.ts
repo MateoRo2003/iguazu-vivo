@@ -40,3 +40,25 @@ export function tramo(sentido: Sentido, metros: number): [number, number][] {
   }
   return linea;
 }
+
+// Contra las filas inventadas: el teléfono revisa que la persona esté donde dice. No manda la ubicación.
+
+/** Pasados unos metros del control: el GPS no es exacto. */
+const MARGEN = 150;
+/** Más lejos ya pasó un rato desde que cruzó, y el tiempo saldría mal. */
+const LEJOS = 3500;
+/** Al sur de esto ya está del lado argentino del río. */
+const RIO = -25.589;
+
+/** Por qué no puede sumarse a la fila desde ahí. Null si puede. */
+export const noPuedeEntrar = (s: Sentido, p: Punto): string | null =>
+  metrosDe(s, p) === null ? "No parece que estés en la ruta al puente. Tocalo cuando frenes en la fila." : null;
+
+/** Por qué no se le puede contar el cruce desde ahí. Null si puede. */
+export function noPuedeCruzar(s: Sentido, p: Punto): string | null {
+  const control = RUTA[s][0];
+  if (distancia(control, p) > LEJOS) return "Ya estás lejos del puente y el tiempo saldría mal. Tocá “Me salí”.";
+  const atras = (metrosDe(s, p) ?? 0) > MARGEN;
+  const delOtroLado = s === "ida" ? p.lat >= control.lat - MARGEN / 111_000 : p.lat <= RIO;
+  return atras || !delOtroLado ? "Todavía no pasaste la Aduana. Tocá “Ya crucé” cuando la pases." : null;
+}

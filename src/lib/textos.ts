@@ -1,4 +1,4 @@
-import type { Estado, EstadoSentido } from "./tipos";
+import type { Estado, EstadoSentido, Sentido } from "./tipos";
 import { HORA, MIN } from "./tipos";
 
 export const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -30,8 +30,9 @@ export function tiempo(e: EstadoSentido, ahora: number): string | null {
 export function textoCompartir({ puente }: Estado, ahora: number): string {
   const ida = tiempo(puente.ida, ahora);
   const vuelta = tiempo(puente.vuelta, ahora);
-  if (ida && vuelta) return `Puente Iguazú–Foz ahora\nPara cruzar a Foz: ${ida} min\nPara volver a Argentina: ${vuelta} min`;
-  if (ida) return `Ahora hay ${ida} min para cruzar a Foz`;
-  if (vuelta) return `Ahora hay ${vuelta} min para volver de Foz`;
+  const duda = (s: Sentido) => (puente[s].confirmado ? "" : " (sin confirmar)");
+  if (ida && vuelta) return `Puente Iguazú–Foz ahora\nPara cruzar a Foz: ${ida} min${duda("ida")}\nPara volver a Argentina: ${vuelta} min${duda("vuelta")}`;
+  if (ida) return `Ahora hay ${ida} min para cruzar a Foz${duda("ida")}`;
+  if (vuelta) return `Ahora hay ${vuelta} min para volver de Foz${duda("vuelta")}`;
   return "¿Hay fila en el puente a Foz? Mirá y avisá acá:";
 }

@@ -10,11 +10,12 @@ import { BARRIOS, barrioPorId, centroDeBarrio, colorear, conBarrio, hectareas } 
 import { CLAVE_TRANSITO } from "@/lib/extras";
 import { tramo } from "@/lib/fila";
 import { capaDe } from "@/lib/filtros";
+import { colorDe } from "@/lib/puente";
 import { svg, type NombreIcono } from "@/lib/iconos";
 import { GRUPOS_LUGAR, type LugarUtil } from "@/lib/lugares";
 import { porIrse, titulo, type Aviso } from "@/lib/reportes";
 import { claseDe, TEMAS, type EnMapa } from "@/lib/temas";
-import { largo, plural } from "@/lib/textos";
+import { duracion, largo, plural, tiempo } from "@/lib/textos";
 import { PARA_CONFIRMAR, TIPOS, type EstadoSentido, type Sentido } from "@/lib/tipos";
 import { Icono } from "./Icono";
 import type { Posicion } from "./ubicacion";
@@ -71,8 +72,8 @@ const BORDE: Linea = zona.map(([lng, lat]) => [lat, lng]);
 /** Calles que el fondo todavía no dibuja. */
 const TRAZADAS: Linea[] = trazadas.map((c) => Array.from({ length: c.length / 2 }, (_, i) => [c[2 * i], c[2 * i + 1]]));
 const LIMITES = L.latLngBounds(BORDE);
-/** Hasta dónde se puede mover el mapa: suma la avenida Mercosul, por si la fila de vuelta llega hasta ahí. */
-const VISTA = L.latLngBounds(BORDE).extend([-25.5735, -54.553]);
+/** Hasta dónde se puede mover el mapa: suma la avenida Mercosul, por si la fila de vuelta llega hasta ahí, y lugar para leer su dato. */
+const VISTA = L.latLngBounds(BORDE).extend([-25.565, -54.553]);
 const AFUERA: Linea = [[-60, -120], [-60, 0], [20, 0], [20, -120]];
 
 /** Con menos zoom los nombres de los lugares se tapan entre sí. */
@@ -93,6 +94,24 @@ function alActivar(m: L.Marker, nombre: string, hacer: () => void) {
   });
   m.once("add", () => m.getElement()?.setAttribute("aria-label", nombre));
   return m;
+}
+
+/** Lo que se lee al tocar la línea de la fila. */
+function datoDeFila(s: Sentido, e: EstadoSentido, ahora: number, onVerMas: () => void) {
+  const { cola } = e;
+  const t = tiempo(e, ahora);
+  const caja = L.DomUtil.create("div", `dato-fila ${colorDe(e)}`);
+  const linea = (tag: string, texto: string) => void (L.DomUtil.create(tag, "", caja).textContent = texto);
+  linea("h3", s === "ida" ? "Fila a Foz" : "Fila a Argentina");
+  linea("strong", t ? `${t} min` : "Sin tiempo todavía");
+  linea("p", `${cola!.marcada ? "Llega a" : "Llegaría a"} ${largo(cola!.metros)} de la Aduana`);
+  if (!e.confirmado) linea("p", "Sin confirmar: lo dice una sola persona");
+  if (e.enFila) linea("p", `${plural(e.enFila, "persona")} en la fila`);
+  if (e.ultimo) linea("p", `Último cruce hace ${duracion(ahora - e.ultimo.cuando)}`);
+  const b = L.DomUtil.create("button", "enlace", caja);
+  b.textContent = "Ver más del puente";
+  b.onclick = onVerMas;
+  return caja;
 }
 
 export default function Mapa(p: Props) {
@@ -132,7 +151,8 @@ export default function Mapa(p: Props) {
 
     const encima = L.polyline([], { className: "encima", interactive: false }).addTo(m);
     m.on("mousemove", (e) => {
-      if (!matchMedia("(hover: hover)").matches || props.current.marcando) return void encima.setLatLngs([]);
+      const enFila = (e.originalEvent.target as Element).classList.contains("cola-toque");
+      if (!matchMedia("(hover: hover)").matches || props.current.marcando || enFila) return void encima.setLatLngs([]);
       encima.setLatLngs(props.current.cuadraEn?.(e.latlng, 20) ?? []);
     });
     m.on("mouseout", () => encima.setLatLngs([]));
@@ -170,19 +190,38 @@ export default function Mapa(p: Props) {
       const { cola } = colas[s];
       if (!cola) continue;
       const linea = tramo(s, cola.metros);
-      for (const className of ["cola-borde", `cola ${cola.nivel}`]) L.polyline(linea, { className, interactive: false }).addTo(c);
+      const color = colorDe(colas[s]);
+      for (const className of ["cola-borde", `cola ${color}`]) L.polyline(linea, { className, interactive: false }).addTo(c);
+      const mostrar = (donde: L.LatLngExpression) => {
+        const m = mapaRef.current!;
+        // Que no quede tapado por el buscador, que en el teléfono ocupa todo el ancho
+        const arriba = m.getContainer().parentElement!.querySelector<HTMLElement>(".arriba")?.offsetHeight ?? 0;
+        L.popup({ className: "globo-fila", minWidth: 190, maxWidth: 240, autoPanPaddingTopLeft: [12, arriba + 12], autoPanPaddingBottomRight: [12, 24] })
+          .setLatLng(donde)
+          .setContent(datoDeFila(s, colas[s], props.current.ahora, () => {
+            m.closePopup();
+            props.current.onAduana();
+          }))
+          .openOn(m);
+      };
+      // Más ancha que la que se ve, para acertarle con el dedo. Al marcar un aviso, el toque sigue de largo hasta el mapa
+      L.polyline(linea, { className: "cola-toque" }).on("click", (e) => {
+        if (props.current.marcando) return;
+        L.DomEvent.stopPropagation(e);
+        mostrar(e.latlng);
+      }).addTo(c);
       const texto = `${s === "ida" ? "Fila a Foz" : "Fila a Argentina"}`;
       const cuanto = `${largo(cola.metros)}${cola.marcada ? "" : " aprox."}`;
       alActivar(
         L.marker(linea.at(-1)!, {
-          icon: L.divIcon({ className: `cola-fin ${s} ${cola.nivel}`, html: `<i></i><div><b>${texto}</b><small>${cuanto}</small></div>`, iconSize: [18, 18] }),
+          icon: L.divIcon({ className: `cola-fin ${s} ${color}`, html: `<i></i><div><b>${texto}</b><small>${cuanto}</small></div>`, iconSize: [18, 18] }),
           zIndexOffset: 900,
         }),
         `${texto}: llega a ${cuanto} de la Aduana`,
-        () => props.current.onAduana(),
+        () => !props.current.marcando && mostrar(linea.at(-1)!),
       ).addTo(c);
     }
-  }, [colas]);
+  }, [colas, mapaRef]);
 
   useEffect(() => {
     const c = capas.current!.yo.clearLayers();

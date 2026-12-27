@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { cruzar, entrarFila, estado, marcarCola, reportar, votar } from "@/lib/acciones";
 import { memoria } from "@/lib/almacen";
-import { LARGO, metrosDe, tramo } from "@/lib/fila";
+import { LARGO, metrosDe, noPuedeCruzar, noPuedeEntrar, tramo } from "@/lib/fila";
 import { distancia } from "@/lib/geo";
 import { resumir } from "@/lib/puente";
 import { avisos, leQueda, porIrse } from "@/lib/reportes";
@@ -82,3 +82,37 @@ test("se apaga cuando le queda menos de un tercio", async () => {
 });
 
 test("largo", () => expect([20, 420, 980, 1340].map(largo)).toEqual(["50 m", "400 m", "1 km", "1,3 km"]));
+
+test("solo se suma quien está en la ruta de su lado", () => {
+  const [rn12, brasil] = [tramo("ida", 900), tramo("vuelta", 2500)].map((l) => ({ lat: l.at(-1)![0], lng: l.at(-1)![1] }));
+  expect(noPuedeEntrar("ida", rn12)).toBeNull();
+  expect(noPuedeEntrar("vuelta", brasil)).toBeNull();
+  expect(noPuedeEntrar("vuelta", rn12)).toContain("No parece");
+  expect(noPuedeEntrar("ida", { lat: -25.598, lng: -54.578 })).toContain("No parece"); // el centro
+});
+
+test("“Ya crucé” recién vale pasada la Aduana y cerca", () => {
+  const enRuta = (s: "ida" | "vuelta", m: number) => { const [lat, lng] = tramo(s, m).at(-1)!; return { lat, lng }; };
+  expect(noPuedeCruzar("ida", enRuta("ida", 800))).toContain("Todavía");
+  expect(noPuedeCruzar("vuelta", enRuta("vuelta", 800))).toContain("Todavía");
+  expect(noPuedeCruzar("vuelta", enRuta("vuelta", 2300))).toContain("Todavía");
+  // Pasó: el que va ya está en el puente o en Foz, y el que vuelve, en la ruta 12 o en el centro
+  for (const m of [500, 1500, 2300]) expect(noPuedeCruzar("ida", enRuta("vuelta", m))).toBeNull();
+  for (const m of [100, 900]) expect(noPuedeCruzar("vuelta", enRuta("ida", m))).toBeNull();
+  expect(noPuedeCruzar("vuelta", { lat: -25.598, lng: -54.578 })).toBeNull();
+  expect(noPuedeCruzar("ida", { lat: -25.5163, lng: -54.5854 })).toContain("lejos");
+});
+
+test("una sola persona no alcanza para darla por segura", async () => {
+  const db = memoria();
+  await entrarFila(db, p(1), "ida", T);
+  await marcarCola(db, p(1), 900, T);
+  expect((await estado(db, T + MIN)).puente.ida).toMatchObject({ confirmado: false, cola: { metros: 900 } });
+  await cruzar(db, p(1), T + 30 * MIN);
+  // El mismo teléfono no puede confirmarse solo volviendo a entrar, pero sí ir para el otro lado
+  await expect(entrarFila(db, p(1), "ida", T + 31 * MIN)).rejects.toThrow("una vez por hora");
+  await entrarFila(db, p(1), "vuelta", T + 31 * MIN);
+  expect((await estado(db, T + 32 * MIN)).puente.ida).toMatchObject({ minutos: 30, confirmado: false });
+  await entrarFila(db, p(2), "ida", T + 32 * MIN);
+  expect((await estado(db, T + 33 * MIN)).puente.ida.confirmado).toBe(true);
+});

@@ -13,7 +13,7 @@ export default function Privacidad() {
       <ul>
         <li><strong>Los reportes:</strong> el tipo, el punto que marcaste en el mapa y la hora. Se borran cuando vencen. Para las <Link href="/metricas">métricas</Link> queda solo la cantidad por día, por tipo y por barrio.</li>
         <li><strong>Los problemas que confirman 3 vecinos o más:</strong> qué es, dónde y cuántos avisaron. Eso se publica en las métricas y se le puede mandar por correo a la entidad que corresponde. Nunca va quién avisó. En los cortes de luz y agua va el barrio, no el punto.</li>
-        <li><strong>Los cruces del puente:</strong> el sentido, la hora en que entraste a la fila y la hora en que cruzaste. Si tocás “La fila termina acá”, también a cuántos metros de la Aduana estabas: la cuenta se hace en tu teléfono y tu ubicación no nos llega. Quedan guardados sin ningún dato que te identifique, para saber a qué hora conviene cruzar.</li>
+        <li><strong>Los cruces del puente:</strong> el sentido, la hora en que entraste a la fila y la hora en que cruzaste. Si tocás “La fila termina acá”, también a cuántos metros de la Aduana estabas: la cuenta se hace en tu teléfono y tu ubicación no nos llega. Quedan guardados sin ningún dato que te identifique, para saber a qué hora conviene cruzar. Durante una hora recordamos que ese teléfono ya cruzó, para que no cuente dos veces.</li>
         <li><strong>Un número al azar en tu navegador</strong> (una cookie). Sirve para que nadie confirme su propio reporte ni vote dos veces. No dice quién sos y los demás no lo ven.</li>
         <li><strong>Que alguien entró hoy.</strong> Tu navegador suma uno a la cuenta de visitas del día, una sola vez. No se guarda quién fue ni qué miró.</li>
         <li><strong>Tus últimas 4 búsquedas en el mapa.</strong> Quedan solo en tu teléfono o tu computadora, para mostrártelas de nuevo. No nos llegan, y las podés borrar desde el buscador.</li>
@@ -50,6 +50,7 @@ export default function Privacidad() {
         Si tocás “Dónde estoy” y das permiso, el teléfono te muestra con un punto azul que se mueve con vos mientras la página está abierta, y las próximas
         veces aparece solo. Nadie más lo ve: esa ubicación no se envía ni se guarda. Lo único que se guarda es el punto que confirmás con “Avisar”: en un corte de luz, si no querés marcar tu casa, marcá la esquina.
       </p>
+      <p>En el puente, “Estoy en la fila” y “Ya crucé” también piden la ubicación. Tu teléfono revisa que estés en la ruta y no nos la manda.</p>
 
       <h2>Servicios que usa la página</h2>
       <p>

@@ -85,6 +85,8 @@ export interface EstadoSentido {
   /** Desde cuándo espera la persona que entró primero, entre las que siguen en la fila. */
   esperaDesde: number | null;
   cola: Cola | null;
+  /** Lo dicen dos personas o más. Con una sola se muestra, pero sin color y aclarándolo. */
+  confirmado: boolean;
 }
 
 export interface Estado {
