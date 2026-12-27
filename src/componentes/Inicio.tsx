@@ -1,7 +1,7 @@
 "use client";
 
 import type L from "leaflet";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { barrioDe, barrioPorId, conBarrio, type Barrio } from "@/lib/barrios";
 import type { Resultado } from "@/lib/buscar";
@@ -120,6 +120,7 @@ export default function Inicio() {
   const mapaRef = useRef<L.Map | null>(null);
   const { yo, pedir } = useUbicacion();
   const [estado, setEstado] = useState<Estado | null>(null);
+  const router = useRouter();
   const [ahora, setAhora] = useState(() => Date.now());
   const [sinRed, setSinRed] = useState(false);
   const [propio, setPropio] = useState(leerPropio);
@@ -388,6 +389,7 @@ export default function Inicio() {
     if (r.tipo === "esquina") return ir({ ver: "lugar", en: aTexto(r.punto) });
     if (r.tipo === "sitio") return ir({ ver: "sitio", id: r.id });
     if (r.tipo === "puente") return ir({ ver: "puente" });
+    if (r.tipo === "turno") return router.push("/farmacias");
     // El barrio se suma a los problemas que ya estén filtrados
     filtrar(r.tipo === "barrio" ? { ...filtro, barrio: r.id } : { ...filtro, capas: [r.capa] });
     cerrar();

@@ -38,11 +38,11 @@ export const inicioDe = (dias: number, ahora: number) => Date.parse(`${diaDe(aho
 
 /** Un aviso nuevo, o uno que se arrepintieron de hacer (`n` = -1). */
 export const anotarAviso = (db: Almacen, r: { tipo: TipoReporte; barrio: string | null }, cuando: number, n = 1) =>
-  Promise.all([anotar(db, "avisos", r, cuando, n), anotarUso(db, "hora", String(horaDe(cuando)), cuando, n)]);
+  !TIPOS[r.tipo].sinHistorial && Promise.all([anotar(db, "avisos", r, cuando, n), anotarUso(db, "hora", String(horaDe(cuando)), cuando, n)]);
 
 /** Alguien avisó que ya no está. */
 export const anotarResuelto = (db: Almacen, r: { tipo: TipoReporte; barrio: string | null; creado: number }, ahora: number) =>
-  Promise.all([anotar(db, "resueltos", r, ahora), anotar(db, "minutos", r, ahora, Math.round((ahora - r.creado) / MIN))]);
+  !TIPOS[r.tipo].sinHistorial && Promise.all([anotar(db, "resueltos", r, ahora), anotar(db, "minutos", r, ahora, Math.round((ahora - r.creado) / MIN))]);
 
 export interface Tramo { desde: string; hasta: string; n: number }
 export interface Resumen {

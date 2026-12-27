@@ -1,4 +1,5 @@
 // Lugares útiles, para sumar al mapa. Vienen de OpenStreetMap (© colaboradores, ODbL), bajados el 24/12/2026.
+// Los que empiezan con "f-" son farmacias que ahí faltaban: están sobre su calle, según la dirección (ver turnos.ts).
 // Sin negocios: solo salud, educación, seguridad, oficinas públicas, espacios comunes y paseos conocidos.
 
 import datos from "@/datos/lugares-iguazu.json";

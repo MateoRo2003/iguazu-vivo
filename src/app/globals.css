@@ -193,7 +193,7 @@ body:has(.pantalla), body:has(.noticias) { height: 100dvh; overflow: hidden; ove
 .publico { --color: #7a4fa3; } .plazas { --color: #4f8a2b; } .colectivos { --color: #a8501c; } .paseos { --color: #0f7f86; }
 .foro { --color: #3a4a8c; } .mascotas { --color: #a83277; } .objetos { --color: #4c6072; } .neutro { --color: var(--suave); }
 .luz { --color: #b87400; } .agua { --color: #2f86d6; }
-.accidente { --color: #e0602f; } .lento { --color: #8e1f3f; } .calle { --color: #c22f2f; } .semaforo { --color: #6b6460; }
+.accidente { --color: #e0602f; } .lento { --color: #8e1f3f; } .control { --color: #26324a; } .calle { --color: #c22f2f; } .semaforo { --color: #6b6460; }
 .inundacion { --color: #1c8f9c; } .arbol { --color: #3f8a3a; } .bache { --color: #5b4636; } .alumbrado { --color: #8a6bb8; } .basura { --color: #7d8a2e; }
 
 /* ===== Hoja que sube desde abajo ===== */
@@ -466,9 +466,9 @@ a.tipo { color: inherit; text-decoration: none; }
 .accesos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .accesos a { display: grid; align-content: start; padding: 14px; background: var(--blanco); border: 1px solid var(--linea); border-radius: 16px; color: inherit; text-decoration: none; }
 .accesos span { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 12px; font-size: 20px; color: #fff; background: var(--cartel); border-radius: 13px; }
+.accesos .acceso-farmacia span { background: #1c7a4a; }
 .accesos .acceso-telefono span { background: var(--tierra); }
 .accesos .acceso-escribir span { background: #8a5a00; }
-.accesos .acceso-metricas span { background: var(--yo); }
 .accesos strong { font-size: 1.08rem; font-weight: 800; line-height: 1.25; }
 .accesos small, .grupo small { font-size: .87rem; line-height: 1.3; color: var(--suave); }
 .grupo h2 { margin: 0 4px 8px; font-size: 1rem; }
@@ -494,3 +494,13 @@ header .volver { display: inline-flex; align-items: center; gap: 4px; padding: 0
 @media (min-width: 600px) { .accesos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 860px) { header .volver { display: none; } }
 @media (hover: hover) { .accesos a:hover, .grupo li :is(a, button):hover, .llamar a:hover { background: #fcf9f4; } }
+
+/* ===== Farmacias de turno ===== */
+.de-turno { display: grid; gap: 4px; }
+.de-turno h2 { margin: 0; font-size: 1.7rem; font-weight: 900; line-height: 1.15; letter-spacing: -.01em; }
+.de-turno .nota b { color: var(--cartel); }
+.de-turno .botones { margin: 10px 0 6px; }
+.turnos-mes { display: grid; gap: 8px; }
+.turnos-mes label { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; }
+/* 16 px: si no, el iPhone agranda la página al elegir */
+.turnos-mes select { min-height: 44px; width: 100%; padding: 0 10px; font: inherit; font-size: 1rem; color: inherit; background: var(--blanco); border: 2px solid var(--linea); border-radius: 10px; }

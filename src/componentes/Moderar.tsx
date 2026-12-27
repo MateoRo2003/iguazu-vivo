@@ -8,11 +8,14 @@ import { urlFoto, type EnCola, type Ref } from "@/lib/temas";
 import { mostrar } from "@/lib/telefono";
 import { duracion, plural } from "@/lib/textos";
 import { MEDIOS, type Escondida } from "@/lib/titulares";
+import type { Meses } from "@/lib/turnos";
+import { CargarTurnos } from "./CargarTurnos";
 
 interface Datos {
   cola: EnCola[];
   buzon: EnBuzon[];
   escondidas: Escondida[];
+  turnos: Meses;
   bloqueados: { id: string; autor: string; cuando: number }[];
 }
 
@@ -35,16 +38,21 @@ export function Moderar() {
       setDatos(d);
       setAhora(Date.now());
       setError(null);
+      return true;
     },
-    (e) => setError(textoError(e)),
+    (e) => {
+      setError(textoError(e));
+      return false;
+    },
   ), []);
   useEffect(() => void pedirCola({ accion: "ver" }), [pedirCola]);
 
   async function hacer(cuerpo: object) {
     setOcupado(true);
     setSeguro(null);
-    await pedirCola(cuerpo);
+    const bien = await pedirCola(cuerpo);
     setOcupado(false);
+    return bien;
   }
   function sacar(id: string) {
     if (seguro !== id) return setSeguro(id);
@@ -110,6 +118,7 @@ export function Moderar() {
               </li>
             ))}
           </ul>
+          <CargarTurnos turnos={datos.turnos} ahora={ahora} ocupado={ocupado} onGuardar={(mes, dias) => hacer({ accion: "turnos", mes, dias })} />
           {datos.escondidas.length > 0 && (
             <>
               <h2>Noticias escondidas</h2>

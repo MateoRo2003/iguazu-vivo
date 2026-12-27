@@ -119,5 +119,5 @@ function demostracion(): Almacen {
 
 const real = redis();
 export const db: Almacen = (DEMO ? null : real) ?? (g.__almacenIguazu ??= DEMO ? demostracion() : memoria());
-/** Las noticias son reales también en la demostración: usan lo ya guardado, así no se les pide de más a los medios. */
-export const dbNoticias: Almacen = real ?? db;
+/** Las noticias y las farmacias de turno son reales también en la demostración: usan lo ya guardado, así no se les pide de más a los medios. */
+export const dbReal: Almacen = real ?? db;

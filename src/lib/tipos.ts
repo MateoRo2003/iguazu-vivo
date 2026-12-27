@@ -10,7 +10,7 @@ export const DIA = 24 * HORA;
 
 export type TipoReporte =
   | "luz" | "agua"
-  | "accidente" | "lento" | "calle" | "semaforo"
+  | "accidente" | "lento" | "control" | "calle" | "semaforo"
   | "inundacion" | "arbol" | "bache" | "alumbrado" | "basura";
 export type Grupo = "servicios" | "transito" | "barrio";
 
@@ -28,6 +28,8 @@ interface Tipo {
   porBarrio?: boolean;
   /** Se pinta la cuadra entera en el mapa. */
   cuadra?: boolean;
+  /** No es un problema para arreglar: se borra al vencer y no queda anotado en las métricas dónde estuvo. */
+  sinHistorial?: boolean;
 }
 
 export const TIPOS: Record<TipoReporte, Tipo> = {
@@ -35,6 +37,7 @@ export const TIPOS: Record<TipoReporte, Tipo> = {
   agua: { nombre: "Corte de agua", icono: "agua", ayuda: "No sale agua o sale muy poca", grupo: "servicios", dura: 6 * HORA, porBarrio: true },
   accidente: { nombre: "Accidente", icono: "choque", ayuda: "Hay un choque y el tránsito está lento", grupo: "transito", dura: HORA, tope: 3 * HORA, cuadra: true },
   lento: { nombre: "Tránsito lento", icono: "auto", ayuda: "Hay fila o se avanza muy despacio", grupo: "transito", dura: HORA, tope: 3 * HORA, cuadra: true },
+  control: { nombre: "Control de tránsito", icono: "sirena", ayuda: "De la policía o la Municipalidad", grupo: "transito", dura: HORA, tope: 3 * HORA, sinHistorial: true },
   calle: { nombre: "Calle cortada", icono: "obra", ayuda: "No se puede pasar, por obra u otro motivo", grupo: "transito", dura: DIA, cuadra: true },
   semaforo: { nombre: "Semáforo roto", icono: "semaforo", ayuda: "Está apagado o no cambia", grupo: "transito", dura: DIA },
   inundacion: { nombre: "Calle inundada", icono: "olas", ayuda: "El agua tapa la calle", grupo: "barrio", dura: 6 * HORA, cuadra: true },

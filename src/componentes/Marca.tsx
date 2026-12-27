@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Icono } from "./Icono";
 
 /** Las pantallas que se abren desde “Más”: en el teléfono, arriba va el botón para volver. */
-const DE_MAS = ["/mas/", "/telefonos", "/metricas", "/reclamar", "/sugerencias", "/terminos", "/privacidad", "/contacto", "/moderar"];
+const DE_MAS = ["/mas/", "/farmacias", "/telefonos", "/metricas", "/reclamar", "/sugerencias", "/terminos", "/privacidad", "/contacto", "/moderar"];
 
 export function Marca() {
   const ruta = usePathname();

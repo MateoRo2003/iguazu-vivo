@@ -41,5 +41,5 @@ export type IdEntidad = keyof typeof ENTIDADES;
 export const LISTA_ENTIDADES = Object.keys(ENTIDADES) as IdEntidad[];
 export const entidad = (id: IdEntidad): Entidad => ENTIDADES[id];
 
-/** Accidentes, tránsito lento y calles cortadas no van a ninguna: son datos para quien maneja. */
+/** Accidentes, tránsito lento, controles y calles cortadas no van a ninguna: son datos para quien maneja. */
 export const entidadDe = (t: TipoReporte) => LISTA_ENTIDADES.find((id) => entidad(id).tipos.includes(t)) ?? null;

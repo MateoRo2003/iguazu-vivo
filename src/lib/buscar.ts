@@ -14,7 +14,8 @@ export type Resultado =
   | { tipo: "barrio"; nombre: string; detalle: string; id: string }
   | { tipo: "capa"; nombre: string; detalle: string; capa: Capa }
   | { tipo: "sitio"; nombre: string; detalle: string; id: string }
-  | { tipo: "puente"; nombre: string; detalle: string };
+  | { tipo: "puente"; nombre: string; detalle: string }
+  | { tipo: "turno"; nombre: string; detalle: string };
 
 export interface Busqueda {
   resultados: Resultado[];
@@ -73,7 +74,8 @@ const ZONAS = BARRIOS.map((b) => ({ b, e: entrada(b.nombre) }));
 /** Las paradas sin nombre no se buscan: se ven en el mapa. */
 const SITIOS = LUGARES.filter((l) => l.nombre !== l.que).map((l) => ({ l, e: entrada(`${l.nombre} ${l.mas ?? ""}`) }));
 const PUENTE = entrada("Aduana Puente Tancredo Neves Foz fila frontera");
-const PROBLEMAS = [...LISTA_TIPOS, ...CAPAS_FORO].map((capa) => ({ capa, e: entrada(nombreCapa(capa)) }));
+const DE_TURNO = entrada("Farmacias turnos guardias 24 horas");
+const PROBLEMAS = [...LISTA_TIPOS, ...CAPAS_FORO].map((capa) => ({ capa, e: entrada(capa === "control" ? "Control tránsito policial policía vehicular operativo" : nombreCapa(capa)) }));
 
 /** Por qué barrios pasa una calle. */
 function barriosDe(calle: string): string {
@@ -115,6 +117,8 @@ function nombres(q: string[]): Resultado[] {
   // Con una o dos letras coincidiría casi todo
   if (q.join("").length > 2) {
     sumar(puntaje(q, PUENTE), () => ({ tipo: "puente", nombre: "Aduana y puente a Foz", detalle: "Ver cuánto se tarda" }));
+    // Primero esta: quien escribe "farmacia" suele querer la que atiende ahora
+    if (puntaje(q, DE_TURNO) !== null) sumar(-1, () => ({ tipo: "turno", nombre: "Farmacia de turno", detalle: "Cuál atiende ahora" }));
     for (const { l, e } of SITIOS) sumar(puntaje(q, e), () => ({ tipo: "sitio", nombre: l.nombre, detalle: [l.que, barrioPorId(l.barrio)?.nombre].filter(Boolean).join(" · "), id: l.id }));
     for (const { capa, e } of PROBLEMAS) sumar(puntaje(q, e), () => ({ tipo: "capa", nombre: nombreCapa(capa), detalle: "Ver solo esto en el mapa", capa }));
   }

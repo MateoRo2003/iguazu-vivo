@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icono } from "@/componentes/Icono";
+import { Grupo, Renglon } from "@/componentes/Menu";
 import { EMERGENCIAS, enlaceDe, FUENTES, GRUPOS, REVISADO } from "@/lib/telefonos";
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export default function Telefonos() {
           <li key={t.nombre}><a href={enlaceDe(t)}><strong>{t.ver}</strong>{t.nombre}</a></li>
         ))}
       </ul>
+      <Grupo><Renglon icono="farmacia" titulo="Farmacia de turno" detalle="Cuál atiende ahora y su teléfono" href="/farmacias" /></Grupo>
       {GRUPOS.map((g) => (
         <section className="grupo" key={g.titulo}>
           <h2>{g.titulo}</h2>

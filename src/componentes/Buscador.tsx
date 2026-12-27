@@ -6,7 +6,7 @@ import { iconoCapa } from "@/lib/filtros";
 import type { NombreIcono } from "@/lib/iconos";
 import { Icono } from "./Icono";
 
-export const ICONOS: Record<Exclude<Resultado["tipo"], "capa">, NombreIcono> = { calle: "calle", esquina: "lugar", barrio: "mapa", sitio: "lugar", puente: "puente" };
+export const ICONOS: Record<Exclude<Resultado["tipo"], "capa">, NombreIcono> = { calle: "calle", esquina: "lugar", barrio: "mapa", sitio: "lugar", puente: "puente", turno: "farmacia" };
 
 /** Campo con resultados mientras se escribe. Lo usan el mapa y el formulario del foro. */
 export function Buscador({ etiqueta, solo, enfocar, children, onElegir }: {

@@ -200,6 +200,7 @@ export function Marcar({ tipo, donde, adentro, revisar, ocupado, onUbicarme, onC
       <p className="donde" aria-live="polite">{adentro ? (donde ?? "Lugar sin nombre en el mapa") : "Ese punto queda fuera de Puerto Iguazú"}</p>
       <p className="nota">¿No es ahí? Tocá {t.porBarrio ? "tu cuadra" : "la calle"} o mové el mapa.</p>
       {tipo === "accidente" && <p className="nota">Solo se muestra que hay tránsito lento. Si hay heridos, llamá al <a href="tel:911">911</a> o al <a href="tel:107">107</a>.</p>}
+      {tipo === "control" && <p className="nota">Avisá solo dónde está. Si vas manejando, pedíselo a quien te acompaña.</p>}
       {tipo === "arbol" && <p className="nota">Si hay un cable caído, no te acerques y llamá al <a href="tel:100">100</a>.</p>}
       <div className="botones">
         <button className="btn btn-principal" disabled={ocupado || !adentro} onClick={onConfirmar}>Avisar</button>
@@ -241,6 +242,7 @@ export function Detalle({ aviso, ahora, propio, voto, ocupado, onVotar, onTambie
     <>
       <Titulo onCerrar={onCerrar}><Icono n={TIPOS[aviso.tipo].icono} /> {titulo(aviso)}</Titulo>
       <p>{respaldo(aviso)}. {solo ? "Reportado" : "El último, reportado"} hace {duracion(ahora - r.creado)}{!porBarrio && r.lugar && barrio ? `, en ${barrio}` : ""}.</p>
+      {aviso.tipo === "control" && <p>Andá despacio y tené a mano la licencia, la cédula y el seguro. Si tomaste, no manejes.</p>}
       {propio && solo ? (
         <button className="btn btn-borde" disabled={ocupado} onClick={() => onVotar("no")}>Sacar mi reporte</button>
       ) : (

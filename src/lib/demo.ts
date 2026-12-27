@@ -75,6 +75,7 @@ const AHORA: [TipoReporte, string, number, number][] = [
   ["accidente", "centro", 16, 5],
   ["lento", "centro", 8, 3],
   ["lento", "villa-nueva", 21, 2],
+  ["control", "villa-florida", 26, 4],
   ["calle", "obrero", 330, 8],
   ["calle", "libertad", 640, 4],
   ["semaforo", "centro", 205, 6],
@@ -155,10 +156,10 @@ async function ponerPuente(db: Almacen, ahora: number) {
 
 // ===== Métricas de los últimos meses =====
 
-const TIPOS_PESO: [TipoReporte, number][] = [["luz", 22], ["agua", 17], ["lento", 14], ["bache", 12], ["basura", 9], ["alumbrado", 8], ["accidente", 6], ["calle", 5], ["arbol", 3], ["inundacion", 2], ["semaforo", 2]];
+const TIPOS_PESO: [keyof typeof RESUELTO, number][] = [["luz", 22], ["agua", 17], ["lento", 14], ["bache", 12], ["basura", 9], ["alumbrado", 8], ["accidente", 6], ["calle", 5], ["arbol", 3], ["inundacion", 2], ["semaforo", 2]];
 const HORAS_AVISO: [number, number][] = [2, 1, 1, 1, 1, 2, 5, 8, 8, 6, 6, 6, 7, 7, 6, 6, 7, 9, 11, 13, 13, 11, 7, 4].map((p, h) => [h, p]);
 /** Con qué frecuencia alguien avisa que ya no está, y cuántos minutos pasaron. */
-const RESUELTO: Record<TipoReporte, [number, number]> = {
+const RESUELTO: Record<Exclude<TipoReporte, "control">, [number, number]> = {
   luz: [0.8, 140], agua: [0.75, 270], accidente: [0.7, 45], lento: [0.5, 40], calle: [0.6, 620], semaforo: [0.6, 900],
   inundacion: [0.7, 210], arbol: [0.75, 380], bache: [0.3, 9000], alumbrado: [0.35, 5200], basura: [0.55, 2100],
 };

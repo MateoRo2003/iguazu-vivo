@@ -16,7 +16,7 @@ const url =
 export const metadata: Metadata = {
   metadataBase: new URL(url),
   title: DEMO ? { default: "Demostración de Iguazú Vivo, con datos de prueba", template: "%s · Demostración de Iguazú Vivo" } : { default: "Iguazú Vivo: qué pasa ahora en Puerto Iguazú", template: "%s · Iguazú Vivo" },
-  description: DEMO ? "Los avisos, el puente, el foro y las métricas son datos de prueba. Las noticias son reales." :
+  description: DEMO ? "Los avisos, el puente, el foro y las métricas son datos de prueba. Las noticias y las farmacias de turno son reales." :
     "Cortes de luz y agua, accidentes y más en el mapa, avisados por los vecinos. También noticias locales, foro y la demora para cruzar a Foz.",
   openGraph: { siteName: "Iguazú Vivo", locale: "es_AR", type: "website" },
   appleWebApp: { title: "Iguazú Vivo", capable: true },
@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-AR" className={letra.variable}>
       <body>
-        {DEMO && <p className="demo" role="note">Datos de prueba, salvo las noticias</p>}
+        {DEMO && <p className="demo" role="note">Datos de prueba, salvo noticias y farmacias</p>}
         <header>
           <Marca />
           <Barra />

@@ -7,6 +7,7 @@ import { comoLlegar, GRUPOS_LUGAR, LISTA_GRUPOS_LUGAR, LUGARES, type LugarUtil }
 import type { Aviso } from "@/lib/reportes";
 import type { EnMapa } from "@/lib/temas";
 import { plural } from "@/lib/textos";
+import { farmaciaEn, llamarA } from "@/lib/turnos";
 import { Icono } from "./Icono";
 import { Avisos, DelForo, Titulo } from "./Panel";
 
@@ -108,17 +109,20 @@ export function VerBarrio({ barrio, calles, avisos, posts, ahora, onAviso, onSit
 
 export function VerSitio({ sitio, onAvisar, onBarrio, onCerrar }: { sitio: LugarUtil; onAvisar(): void; onBarrio(): void; onCerrar(): void }) {
   const barrio = barrioPorId(sitio.barrio);
+  const farmacia = farmaciaEn(sitio.id);
   return (
     <>
       <Titulo onCerrar={onCerrar}><Icono n={GRUPOS_LUGAR[sitio.grupo].icono} /> {sitio.nombre}</Titulo>
-      <p>{sitio.mas ?? sitio.que}{barrio && <> · <button className="enlace" onClick={onBarrio}>{conBarrio(barrio)}</button></>}</p>
+      <p>{sitio.mas ?? sitio.que}{barrio && <> · <button className="enlace" onClick={onBarrio}>{conBarrio(barrio)}</button></>}{farmacia && <><br />{farmacia.direccion}</>}</p>
       <div className="botones">
         <a className="btn btn-principal btn-icono" href={comoLlegar(sitio)} target="_blank" rel="noopener noreferrer"><Icono n="ida" /> Cómo llegar</a>
+        {farmacia?.tel && <a className="btn btn-borde btn-icono" href={llamarA(farmacia.tel)}><Icono n="telefono" /> Llamar</a>}
         <button className="btn btn-borde" onClick={onAvisar}>Avisar algo acá</button>
       </div>
       {(sitio.grupo === "salud" || sitio.grupo === "seguridad") && <Link className="btn btn-borde btn-icono" href="/telefonos"><Icono n="telefono" /> Teléfonos útiles</Link>}
+      {sitio.grupo === "farmacias" && <Link className="btn btn-borde btn-icono" href="/farmacias"><Icono n="farmacia" /> Cuál está de turno</Link>}
       <p className="nota">
-        Sale de OpenStreetMap y puede estar desactualizado. ¿Está mal?{" "}
+        {sitio.id.startsWith("f-") ? "Lo ubicamos por la dirección" : "Sale de OpenStreetMap"} y puede estar desactualizado. ¿Está mal?{" "}
         <Link href={`/sugerencias?${new URLSearchParams({ tema: "lugar", sitio: sitio.id })}`}>Avisanos</Link>.
       </p>
     </>

@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Más" };
 
 const ACCESOS: { href: string; icono: NombreIcono; titulo: string; detalle: string }[] = [
   { href: "/?ver=puente", icono: "puente", titulo: "Puente", detalle: "Cuánto se tarda" },
+  { href: "/farmacias", icono: "farmacia", titulo: "Farmacias", detalle: "Cuál está de turno" },
   { href: "/telefonos", icono: "telefono", titulo: "Teléfonos", detalle: "Tocá y llamá" },
   { href: "/reclamar", icono: "escribir", titulo: "Reclamar", detalle: "Luz, agua y calles" },
-  { href: "/metricas", icono: "metricas", titulo: "Métricas", detalle: "Qué pasa y dónde" },
 ];
 
 const EMERGENCIAS = [["911", "Policía"], ["107", "Ambulancia"], ["100", "Bomberos"]];
@@ -44,6 +44,7 @@ export default function Mas() {
         <Renglon icono="idea" titulo="Mandar una sugerencia" href="/sugerencias" />
       </Grupo>
       <Grupo titulo="Información">
+        <Renglon icono="metricas" titulo="Métricas" detalle="Qué pasa y dónde" href="/metricas" />
         <Renglon icono="documento" titulo="Reglas" href="/terminos" />
         <Renglon icono="escudo" titulo="Privacidad" href="/privacidad" />
         <Renglon icono="mensaje" titulo="Contacto" href="/contacto" />
