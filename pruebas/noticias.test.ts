@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { memoria, type Almacen } from "../src/lib/almacen";
 import { actualizar, CANALES, completarFotos, esconder, escondidas, fotoDePagina, juntar, leerCanal, leerVideos, mostrarDeNuevo, noticias, sirve, temaDe, type Nota } from "../src/lib/noticias";
 import { DIA, HORA, MIN } from "../src/lib/tipos";
-import { cuandoSalio, formaEnNombre, grita, intercalar, miniatura, porMedio, sinCortes, type Medio, type Noticia } from "../src/lib/titulares";
+import { cuandoSalio, grita, intercalar, porMedio, sinCortes, type Medio, type Noticia } from "../src/lib/titulares";
 
 const T = Date.parse("2026-12-26T20:00:00Z");
 const nota = (titulo: string, medio: Medio = "voz", categorias: string[] = [], fecha = T - HORA): Nota => ({ id: `${medio}-${titulo}`, medio, titulo, link: "https://x", fecha, categorias });
@@ -193,13 +193,5 @@ describe("cómo se lee", () => {
     expect(grita("CORTE DE LUZ ESTE DOMINGO EN VILLA ALTA")).toBe(true);
     expect(grita("IMAS: corte de agua en Villa Alta")).toBe(false);
     expect(grita("SAMIC")).toBe(false);
-  });
-  it("saca del nombre de la foto su forma y la versión chica", () => {
-    expect(formaEnNombre(`${VOZ}a-768x501.png`)).toBeCloseTo(1.533, 3);
-    expect(formaEnNombre(`${VOZ}moneda-1024x571-1.webp`)).toBeCloseTo(1.793, 3);
-    expect(formaEnNombre(`${VOZ}a.jpg`)).toBeNull();
-    expect(miniatura(`${VOZ}a-768x501.png`)).toEqual({ url: `${VOZ}a-300x196.png`, ancho: 300, anchoGrande: 768 });
-    expect(miniatura(`${VOZ}a-767x1365.jpeg`)?.url).toBe(`${VOZ}a-169x300.jpeg`);
-    for (const f of ["a.jpg", "a-1024x571-1.webp", "a-300x200.jpg", "a-150x150.jpg"]) expect(miniatura(VOZ + f), f).toBeNull();
   });
 });

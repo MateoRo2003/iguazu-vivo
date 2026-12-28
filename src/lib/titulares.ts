@@ -96,21 +96,3 @@ export function grita(titulo: string): boolean {
   const letras = titulo.replace(/[^\p{L}]/gu, "");
   return letras.length > 12 && letras === letras.toUpperCase();
 }
-
-/** WordPress suele poner el tamaño en el nombre ("…-768x501.png"): así se le guarda el lugar justo antes de que llegue. */
-export function formaEnNombre(foto: string): number | null {
-  const m = foto.match(/-(\d{2,4})x(\d{2,4})(?:-\d+)?\.\w+$/);
-  return m && Number(m[1]) / Number(m[2]);
-}
-
-/**
- * La misma foto en chico, para la lista: pesa cinco veces menos. WordPress guarda una de hasta 300 px al lado de las otras.
- * Solo si el nombre termina con el tamaño, que es la señal de que el medio las tiene. Puede no estar: hay que tener a mano la grande.
- */
-export function miniatura(foto: string): { url: string; ancho: number; anchoGrande: number } | null {
-  const [, base, a, b, tipo] = foto.match(/^(.+)-(\d{2,4})x(\d{2,4})(\.\w+)$/) ?? [];
-  const achica = 300 / Math.max(Number(a), Number(b));
-  if (!(achica < 1)) return null;
-  const ancho = Math.round(Number(a) * achica);
-  return { url: `${base}-${ancho}x${Math.round(Number(b) * achica)}${tipo}`, ancho, anchoGrande: Number(a) };
-}
