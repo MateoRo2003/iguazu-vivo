@@ -283,6 +283,10 @@ export default function Inicio() {
   const sitio = ver === "sitio" ? lugarPorId(id) : null;
   const farmacia = meses && turnoDe(meses, ahora);
   const sitioTurno = farmacia && lugarPorId(farmacia.farmacia.sitio);
+  // Con un filtro se ve solo lo que se eligió: la de turno queda si se la está mirando o si se sumaron las farmacias
+  const turnoEnMapa =
+    sitioTurno && (ver === "farmacia" || !hayFiltro(filtro) || (extras.includes("farmacias") && (!filtro.barrio || sitioTurno.barrio === filtro.barrio)))
+      ? sitioTurno : null;
   // El que se está mirando se ve aunque su grupo no esté puesto
   const sitios = useMemo(
     () => LUGARES.filter((l) => l !== sitioTurno && (l === sitio || (extras.includes(l.grupo) && (!filtro.barrio || l.barrio === filtro.barrio)))),
@@ -585,7 +589,7 @@ export default function Inicio() {
           mapaRef={mapaRef} avisos={enMapa} foro={publicaciones} todo={filtrada} barrio={barrioVisto} trazos={trazos} elegido={elegido?.clave ?? null} resaltado={resaltado}
           marcando={marcando} destino={destino} encuadre={encuadre} puente={cartelAduana} colas={estado?.puente ?? null} ahora={ahora} yo={yo}
           verBarrios={extras.includes("barrios")} verTransito={extras.includes("transito")} sitios={sitios} sitio={sitio?.id ?? null}
-          turno={sitioTurno} queTurno={farmacia?.que ?? ""} viendoTurno={ver === "farmacia"} onTurno={verTurno}
+          turno={turnoEnMapa} queTurno={farmacia?.que ?? ""} viendoTurno={ver === "farmacia"} onTurno={verTurno}
           onBarrio={verBarrio} onSitio={verSitio} onSinTransito={() => avisar("No se pudo cargar el tránsito. Probá de nuevo más tarde.")}
           cuadraEn={calles && ((p, m) => calles.cuadraDe(p, m)?.puntos ?? null)}
           onElegir={verAviso} onMover={setCentro} onTocar={tocar} onForo={(p) => libre && ir({ ver: "lugar", en: aTexto(p) })} onAduana={verPuente}
