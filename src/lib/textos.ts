@@ -3,6 +3,12 @@ import { HORA, MIN } from "./tipos";
 
 export const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
+/** "Avenida Brasil, entre Gustavo Eppens y Avenida Misiones" pasa a "Avenida Brasil y Gustavo Eppens": para las listas, donde no entra la cuadra entera. */
+export const enEsquina = (lugar: string) => lugar.replace(/, (?:entre|cerca de) (.+?)(?: y .+)?$/, " y $1");
+
+/** Para que un lugar entre en un renglón. */
+export const abreviar = (lugar: string) => lugar.replace(/\bAvenida /g, "Av. ").replace(/\bRuta Nacional /g, "Ruta ");
+
 export const plural = (n: number, uno: string, muchos = `${uno}s`) => `${n} ${n === 1 ? uno : muchos}`;
 
 /** "5 min", "2 h", "3 días". Nunca negativo, por si el reloj del teléfono está corrido. */
@@ -12,6 +18,12 @@ export function duracion(ms: number): string {
   if (m < 90 && m !== 60) return `${m} min`;
   const h = Math.round(ms / HORA);
   return h < 48 ? `${h} h` : `${Math.round(h / 24)} días`;
+}
+
+/** Hace cuánto que pasó, para las listas: igual que `duracion`, pero sin "84 min" ni "26 h". */
+export function antiguedad(ms: number): string {
+  if (ms >= HORA && ms < 1.5 * HORA) return "1 h";
+  return ms >= 24 * HORA && ms < 48 * HORA ? "1 día" : duracion(Math.max(MIN, ms));
 }
 
 /** "350 m", "1,3 km": redondeado, porque nadie lo mide con regla. */

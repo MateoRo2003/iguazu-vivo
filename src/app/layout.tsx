@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { Overpass } from "next/font/google";
 import Link from "next/link";
-import { Barra } from "@/componentes/Barra";
 import { Preparar } from "@/componentes/Instalar";
-import { Marca } from "@/componentes/Marca";
+import { Tope } from "@/componentes/Tope";
 import { DEMO } from "@/lib/modo";
 import "./globals.css";
+import "./estilos/mapa.css";
+import "./estilos/inicio.css";
+import "./estilos/noticias.css";
+import "./estilos/foro.css";
+import "./estilos/paginas.css";
 
 const letra = Overpass({ subsets: ["latin"], display: "swap", variable: "--letra" });
 
@@ -22,22 +26,19 @@ export const metadata: Metadata = {
   appleWebApp: { title: "Iguazú Vivo", capable: true },
 };
 
-export const viewport: Viewport = { themeColor: "#0a5c36", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es-AR" className={letra.variable}>
       <body>
-        {DEMO && <p className="demo" role="note">Versión de prueba, con datos inventados</p>}
-        <header>
-          <Marca />
-          <Barra />
-        </header>
-        <main>{children}</main>
+        <a className="saltar" href="#contenido">Ir al contenido</a>
+        <Tope />
+        <main id="contenido">{children}</main>
         <footer>
-          <span>De vecinos, no oficial</span>
+          <span>Hecha por vecinos. No es una página oficial.</span>
           <nav aria-label="Información">
-            <Link href="/noticias">Noticias</Link>
+            <Link href="/farmacias">Farmacias de turno</Link>
             <Link href="/telefonos">Teléfonos</Link>
             <Link href="/metricas">Métricas</Link>
             <Link href="/terminos">Reglas</Link>

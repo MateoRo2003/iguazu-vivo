@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import { Noticias } from "@/componentes/Noticias";
+import { Suspense } from "react";
+import { Ahora } from "@/componentes/Ahora";
+import { Cabecera } from "@/componentes/Cabecera";
+import { Noticias, NoticiasCargando } from "@/componentes/Noticias";
 
 export const metadata: Metadata = {
   title: "Noticias",
@@ -7,5 +10,13 @@ export const metadata: Metadata = {
 };
 
 export default function Pagina() {
-  return <Noticias />;
+  return (
+    <div className="con-lado">
+      <div className="columna noticias">
+        <Cabecera titulo="Noticias" />
+        <Suspense fallback={<NoticiasCargando />}><Noticias /></Suspense>
+      </div>
+      <Ahora />
+    </div>
+  );
 }

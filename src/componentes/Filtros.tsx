@@ -1,85 +1,111 @@
 "use client";
 
+import Link from "next/link";
 import { BARRIOS, barrioPorId } from "@/lib/barrios";
-import { CAPAS_FORO, conCapa, hayFiltro, iconoCapa, nombreCapa, SIN_FILTRO, type Capa, type contar, type Filtro } from "@/lib/filtros";
-import { conExtra, nombreExtra, type Extra } from "@/lib/extras";
-import { GRUPOS, LISTA_TIPOS, TIPOS } from "@/lib/tipos";
+import { CLAVE_TRANSITO, conExtra, nombreExtra, TRANSITO_GOOGLE, type Extra } from "@/lib/extras";
+import { CAPAS_FORO, conCapa, hayFiltro, nombreCapa, SIN_FILTRO, type Capa, type contar, type Filtro } from "@/lib/filtros";
+import { LISTA_GRUPOS_LUGAR, LUGARES } from "@/lib/lugares";
 import { plural } from "@/lib/textos";
+import { GRUPOS, LISTA_TIPOS, TIPOS, type TipoReporte } from "@/lib/tipos";
 import { Icono } from "./Icono";
-import { LISTA_GRUPOS, Titulo } from "./Panel";
+import { Renglon } from "./Menu";
+import { LISTA_GRUPOS } from "./Panel";
+import { Solapas } from "./Solapas";
+import { Titulo } from "./Titulo";
 
-type Cuentas = ReturnType<typeof contar>;
 interface Props {
   filtro: Filtro;
-  cuentas: Cuentas;
-  onCambio(f: Filtro): void;
+  extras: Extra[];
+  onFiltro(f: Filtro): void;
+  onExtras(e: Extra[]): void;
 }
 
-const POR_NOMBRE = [...BARRIOS].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
+const TODO = "todo";
+const SOLAPAS = [{ clave: TODO, texto: "Todo", icono: "todo" as const }, ...LISTA_TIPOS.map((t) => ({ clave: t, texto: TIPOS[t].corto, icono: TIPOS[t].icono }))];
+/** La solapa puesta. Ninguna, si se eligieron varias cosas o algo del foro. */
+export const solapaDe = ({ capas }: Filtro) => (!capas.length ? TODO : capas.length === 1 ? capas[0] : "");
 
-/** Arriba del mapa va solo lo que está puesto, para poder sacarlo. Lo demás se elige en "Qué ver en el mapa". */
-export function Chips({ filtro, extras, onCambio, onExtras }: Pick<Props, "filtro" | "onCambio"> & { extras: Extra[]; onExtras(e: Extra[]): void }) {
+/** Un problema a la vez, arriba del mapa y de la lista. */
+export const SolapasAvisos = ({ filtro, onFiltro }: Pick<Props, "filtro" | "onFiltro">) => (
+  <Solapas etiqueta="Qué avisos ver" items={SOLAPAS} actual={solapaDe(filtro)} onElegir={(c) => onFiltro({ ...filtro, capas: c === TODO ? [] : [c as TipoReporte] })} />
+);
+
+/** Sobre el mapa, lo que está puesto y no se ve en las solapas, para poder sacarlo. */
+export function Puestos({ filtro, extras, onFiltro, onExtras }: Props) {
   const barrio = barrioPorId(filtro.barrio);
-  if (!hayFiltro(filtro) && !extras.length) return null;
-  const chip = (clave: string, nombre: string, sacar: () => void) => (
-    <button key={clave} className="chip" aria-label={`Sacar ${nombre}`} onClick={sacar}>{nombre} <Icono n="cerrar" /></button>
+  const capas = solapaDe(filtro) in TIPOS ? [] : filtro.capas;
+  if (!barrio && !capas.length && !extras.length) return null;
+  const uno = (clave: string, nombre: string, sacar: () => void) => (
+    <button key={clave} type="button" className="puesto" aria-label={`Sacar ${nombre}`} onClick={sacar}>{nombre} <Icono n="cerrar" /></button>
   );
   return (
-    <div className="chips" role="group" aria-label="Lo que elegiste ver">
-      {barrio && chip("barrio", barrio.nombre, () => onCambio({ ...filtro, barrio: null }))}
-      {filtro.capas.map((c) => chip(c, nombreCapa(c), () => onCambio(conCapa(filtro, c))))}
-      {extras.map((e) => chip(`+${e}`, nombreExtra(e), () => onExtras(conExtra(extras, e))))}
+    <div className="puestos" role="group" aria-label="Lo que elegiste ver">
+      {barrio && uno("barrio", barrio.nombre, () => onFiltro({ ...filtro, barrio: null }))}
+      {capas.map((c) => uno(c, nombreCapa(c), () => onFiltro(conCapa(filtro, c))))}
+      {extras.map((e) => uno(`+${e}`, nombreExtra(e), () => onExtras(conExtra(extras, e))))}
     </div>
   );
 }
 
-/** Los filtros esconden lo demás; las capas suman cosas al mapa. */
-export function Solapas({ capas, onIr, onCerrar }: { capas: boolean; onIr(ver: "filtros" | "capas"): void; onCerrar(): void }) {
-  return (
-    <>
-      <Titulo onCerrar={onCerrar}>Qué ver en el mapa</Titulo>
-      <div className="solapas" role="group" aria-label="Qué ver en el mapa">
-        <button aria-pressed={!capas} onClick={() => onIr("filtros")}>Filtrar avisos</button>
-        <button aria-pressed={capas} onClick={() => onIr("capas")}>Sumar al mapa</button>
-      </div>
-    </>
-  );
-}
+const POR_NOMBRE = [...BARRIOS].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
 
-export function Filtros({ filtro, cuentas, onCambio, onCerrar }: Props & { onCerrar(): void }) {
-  const boton = (c: Capa) => (
-    <button key={c} className="tipo" aria-pressed={filtro.capas.includes(c)} onClick={() => onCambio(conCapa(filtro, c))}>
-      <span className={`punto ${c}`}><Icono n={iconoCapa(c)} /></span>
-      <span>{c === "foro" ? "Otras publicaciones" : nombreCapa(c)}</span>
-      <b className="cuenta">{cuentas.capa(c) || ""}</b>
+/** Qué se ve en el mapa. Los avisos se eligen: esconden lo demás. Los lugares se suman. */
+export function QueVer({ lugares, filtro, extras, cuentas, onFiltro, onExtras, onIr, onBarrios, onCerrar }: Props & {
+  lugares: boolean; cuentas: ReturnType<typeof contar>;
+  onIr(ver: "filtros" | "capas"): void; onBarrios(): void; onCerrar(): void;
+}) {
+  const opcion = (clave: string, texto: string, puesta: boolean, n: number | undefined, alternar: () => void) => (
+    <button key={clave} type="button" className="opcion" aria-pressed={puesta} onClick={alternar}>
+      <span className="tilde">{puesta && <Icono n="listo" />}</span>{texto}{Boolean(n) && <span className="cuenta">{n}</span>}
     </button>
   );
+  const capa = (c: Capa) => opcion(c, c === "foro" ? "Otras publicaciones" : nombreCapa(c), filtro.capas.includes(c), cuentas.capa(c), () => onFiltro(conCapa(filtro, c)));
+  const extra = (e: Extra, n?: number) => opcion(e, nombreExtra(e), extras.includes(e), n, () => onExtras(conExtra(extras, e)));
   return (
     <>
-      <div className="campo">
-        <label htmlFor="barrio">Barrio</label>
-        <select id="barrio" value={filtro.barrio ?? ""} onChange={(e) => onCambio({ ...filtro, barrio: e.target.value || null })}>
-          <option value="">Toda la ciudad</option>
-          {POR_NOMBRE.map((b) => {
-            const n = cuentas.barrio(b.id);
-            return <option key={b.id} value={b.id}>{b.nombre}{n > 0 && ` (${n})`}</option>;
-          })}
-        </select>
-      </div>
-      <p className="nota">Tocá uno o varios para ver solo eso. Si no elegís ninguno, de lejos se ve lo urgente y al acercar el mapa aparece todo.</p>
-      {LISTA_GRUPOS.map((g) => (
-        <section key={g} className="grupo">
-          <h3>{GRUPOS[g]}</h3>
-          <div className="tipos">{LISTA_TIPOS.filter((t) => TIPOS[t].grupo === g).map(boton)}</div>
-        </section>
-      ))}
-      <section className="grupo">
-        <h3>Foro</h3>
-        <div className="tipos">{CAPAS_FORO.map(boton)}</div>
-      </section>
+      <Titulo onVolver={onCerrar}>Qué ver en el mapa</Titulo>
+      <Solapas
+        etiqueta="Qué ver en el mapa" actual={lugares ? "capas" : "filtros"} onElegir={(v) => onIr(v as "filtros" | "capas")}
+        items={[{ clave: "filtros", texto: "Avisos" }, { clave: "capas", texto: "Barrios y lugares" }]}
+      />
+      {lugares ? (
+        <>
+          <p className="nota">Se suman al mapa. Los avisos se siguen viendo.</p>
+          <div className="grupo">
+            <h3>La ciudad</h3>
+            <div className="lista-opciones">
+              {opcion("barrios", "Límites y nombres de los barrios", extras.includes("barrios"), undefined, () => onExtras(conExtra(extras, "barrios")))}
+              {CLAVE_TRANSITO && extra("transito")}
+            </div>
+            {CLAVE_TRANSITO && extras.includes("transito") && <p className="nota">Verde: se circula bien. Amarillo y rojo: más lento. Solo hay datos de las avenidas y calles principales.</p>}
+            <ul className="renglones seguidos">
+              <Renglon titulo={`Lista de los ${BARRIOS.length} barrios`} onClick={onBarrios} />
+              {!CLAVE_TRANSITO && <Renglon titulo="Tránsito en Google Maps" href={TRANSITO_GOOGLE} />}
+            </ul>
+          </div>
+          <div className="grupo"><h3>Lugares</h3><div className="lista-opciones">{LISTA_GRUPOS_LUGAR.map((g) => extra(g, LUGARES.filter((l) => l.grupo === g).length))}</div></div>
+          <p className="nota">¿Falta algo o está mal? <Link href="/sugerencias?tema=lugar">Avisanos</Link></p>
+        </>
+      ) : (
+        <>
+          <div className="campo">
+            <label htmlFor="barrio">Barrio</label>
+            <select id="barrio" value={filtro.barrio ?? ""} onChange={(e) => onFiltro({ ...filtro, barrio: e.target.value || null })}>
+              <option value="">Toda la ciudad</option>
+              {POR_NOMBRE.map((b) => {
+                const n = cuentas.barrio(b.id);
+                return <option key={b.id} value={b.id}>{b.nombre}{n > 0 && ` (${n})`}</option>;
+              })}
+            </select>
+          </div>
+          <p className="nota">Elegí uno o varios para ver solo eso.</p>
+          {LISTA_GRUPOS.map((g) => <div key={g} className="grupo"><h3>{GRUPOS[g]}</h3><div className="lista-opciones">{LISTA_TIPOS.filter((t) => TIPOS[t].grupo === g).map(capa)}</div></div>)}
+          <div className="grupo"><h3>Foro</h3><div className="lista-opciones">{CAPAS_FORO.map(capa)}</div></div>
+        </>
+      )}
       <div className="botones al-pie">
-        <button className="btn btn-principal" onClick={onCerrar}>{cuentas.total ? `Ver ${plural(cuentas.total, "resultado")}` : "No hay nada: ver el mapa"}</button>
-        {hayFiltro(filtro) && <button className="btn btn-borde" onClick={() => onCambio(SIN_FILTRO)}>Quitar filtros</button>}
+        <button className="btn btn-principal" onClick={onCerrar}>{lugares || !hayFiltro(filtro) ? "Ver el mapa" : cuentas.total ? `Ver ${plural(cuentas.total, "resultado")}` : "No hay nada: ver el mapa"}</button>
+        {(lugares ? extras.length > 0 : hayFiltro(filtro)) && <button className="btn btn-borde" onClick={() => (lugares ? onExtras([]) : onFiltro(SIN_FILTRO))}>Sacar todo</button>}
       </div>
     </>
   );

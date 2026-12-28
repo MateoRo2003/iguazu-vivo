@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DeTurno } from "@/componentes/DeTurno";
-import { Icono } from "@/componentes/Icono";
+import { Cabecera } from "@/componentes/Cabecera";
+import { DeTurno, DeTurnoGuardado } from "@/componentes/DeTurno";
 import { dbReal } from "@/lib/almacen";
 import { turnosCargados } from "@/lib/cargar-turnos";
-import { FUENTE_TURNOS, llamarA, SIEMPRE_ABIERTA } from "@/lib/turnos";
+import { FUENTE_TURNOS } from "@/lib/turnos";
 
 export const metadata: Metadata = {
   title: "Farmacia de turno",
@@ -18,28 +18,13 @@ const cargar = () => turnosCargados(dbReal).then((meses) => ({ meses, cargado: D
 export default async function Farmacias() {
   const turnos = await cargar();
   return (
-    <div className="columna">
-      <h1>Farmacia de turno</h1>
-      {turnos ? <DeTurno {...turnos} /> : <p className="error" role="alert">No pudimos ver los turnos. Probá de nuevo en un rato.</p>}
-      <section className="grupo">
-        <h2>Abierta las 24 horas</h2>
-        <ul>
-          <li>
-            <a href={llamarA(SIEMPRE_ABIERTA.tel!)}>
-              <Icono n="telefono" />
-              <span><strong>{SIEMPRE_ABIERTA.nombre}</strong><small>{SIEMPRE_ABIERTA.direccion}. Según Google Maps</small></span>
-              <b>{SIEMPRE_ABIERTA.tel}</b>
-            </a>
-          </li>
-        </ul>
-      </section>
-      <details className="caja">
-        <summary>De dónde sale</summary>
-        <p>
-          Del cronograma que publica cada mes <a href={FUENTE_TURNOS}>Farmacia Giofarma en Instagram</a>. Las direcciones son las del cronograma y
-          los teléfonos, los de Google Maps. Si algo está mal, <Link href="/sugerencias?tema=lugar">avisanos</Link>.
-        </p>
-      </details>
+    <div className="columna ancha farmacias">
+      <Cabecera titulo="Farmacia de turno" volver="/mas" />
+      {turnos ? <DeTurno {...turnos} /> : <DeTurnoGuardado />}
+      <p className="nota fuente">
+        Los turnos salen del cronograma que publica cada mes <a href={FUENTE_TURNOS} target="_blank" rel="noopener noreferrer">Farmacia Giofarma en Instagram</a> y
+        los teléfonos, de Google Maps. Si algo está mal, <Link href="/sugerencias?tema=lugar">avisanos</Link>.
+      </p>
     </div>
   );
 }

@@ -87,8 +87,16 @@ export function turnosDesde(meses: Meses, ahora: number, dias = 45): Turno[] {
   return Array.from({ length: dias }, (_, i) => primero + i * DIA).flatMap((desde) => {
     const dia = enDia(desde);
     const farmacia = meses[dia.slice(0, 7)]?.[Number(dia.slice(8)) - 1];
-    return farmacia ? [{ dia, farmacia, desde, hasta: desde + DIA }] : [];
+    // Lo guardado en el teléfono puede nombrar una que ya no está en la lista
+    return farmacia && FARMACIAS[farmacia] ? [{ dia, farmacia, desde, hasta: desde + DIA }] : [];
   });
+}
+
+/** La que atiende ahora, si se sabe, y las que siguen. */
+export function deTurno(meses: Meses, ahora: number): { hoy: Turno | null; siguen: Turno[] } {
+  const turnos = turnosDesde(meses, ahora);
+  const hoy = turnos[0]?.desde <= ahora ? turnos[0] : null;
+  return { hoy, siguen: hoy ? turnos.slice(1) : turnos };
 }
 
 /** "dom 27" */

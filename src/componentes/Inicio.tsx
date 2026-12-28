@@ -1,51 +1,41 @@
 "use client";
 
 import type L from "leaflet";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { barrioDe, barrioPorId, conBarrio, type Barrio } from "@/lib/barrios";
 import type { Resultado } from "@/lib/buscar";
+import { compartir, useAcostado, useAncho } from "@/lib/cliente";
 import type { Extra } from "@/lib/extras";
-import { CAPAS_FORO, capaDe, contar, hayFiltro, pasa, resumen, SIN_FILTRO, type Filtro } from "@/lib/filtros";
-import { compartir } from "@/lib/cliente";
 import { metrosDe, noPuedeCruzar, noPuedeEntrar, tramo } from "@/lib/fila";
+import { capaDe, contar, hayFiltro, nombreCapa, pasa, SIN_FILTRO, type Filtro } from "@/lib/filtros";
 import { distancia, type Punto } from "@/lib/geo";
 import { lugarPorId, LUGARES } from "@/lib/lugares";
-import { avisos as armarAvisos, titulo } from "@/lib/reportes";
 import { DEMO } from "@/lib/modo";
-import type { EnMapa } from "@/lib/temas";
-import { duracion, plural, textoCompartir, tiempo } from "@/lib/textos";
+import { avisos as armarAvisos, donde, titulo } from "@/lib/reportes";
 import { conReciente, guardarRecientes, leerRecientes } from "@/lib/sugerencias";
-import { HORA, LISTA_TIPOS, MIN, TIPOS, type Estado, type Fila, type Sentido, type TipoReporte } from "@/lib/tipos";
+import type { EnMapa } from "@/lib/temas";
+import { duracion, enEsquina, plural, textoCompartir, tiempo } from "@/lib/textos";
+import { MIN, TIPOS, type Estado, type Fila, type Sentido, type TipoReporte } from "@/lib/tipos";
 import { VER_TODO } from "./Barra";
 import { Buscador } from "./Buscador";
-import { Capas, ListaBarrios, VerBarrio, VerSitio } from "./Curiosos";
-import { Chips, Filtros, Solapas } from "./Filtros";
-import { Guia } from "./Guia";
+import { ListaBarrios, VerBarrio, VerSitio } from "./Curiosos";
+import { VerFarmacia } from "./Farmacia";
+import { Puestos, QueVer, SolapasAvisos } from "./Filtros";
+import { Asoma, DosDatos, INICIO, useDeslizar } from "./Hoja";
 import { Icono } from "./Icono";
+import Mapa, { ADUANA, CENTRO, verCiudad, type Linea } from "./Mapa";
+import { Demo, Marca } from "./Marca";
+import { SENTIDOS } from "./Minutos";
+import { Calle, Detalle, ElegirTipo, Lista, Listo, Lugar, Marcar, type Termino } from "./Panel";
+import { Pista } from "./Pista";
+import { Puente } from "./Puente";
+import { FilaPuente } from "./Resumen";
 import { Sugerencias } from "./Sugerencias";
-import Mapa, { ADUANA, CENTRO, type Linea } from "./Mapa";
-import { Calle, Detalle, ElegirTipo, Lista, Lugar, Marcar, Titulo } from "./Panel";
-import { ComoFunciona, Puente, SENTIDOS, Vistazo } from "./Puente";
+import { Titulo } from "./Titulo";
+import { BloqueTurno, turnoDe, useTurnos } from "./Turno";
 import { useUbicacion, type Falla } from "./ubicacion";
-
-/** Lo que este teléfono recuerda: su lugar en la fila, sus reportes y sus votos. */
-interface Propio {
-  fila: Fila | null;
-  reportes: string[];
-  votos: Record<string, "si" | "no">;
-  vioGuia: boolean;
-}
-
-function leerPropio(): Propio {
-  const vacio: Propio = { fila: null, reportes: [], votos: {}, vioGuia: false };
-  try {
-    const p = { ...vacio, ...JSON.parse(localStorage.getItem("iguazu-en-vivo") ?? "{}") } as Propio;
-    return p.fila && Date.now() - p.fila.entro > 4 * HORA ? { ...p, fila: null } : p;
-  } catch {
-    return vacio;
-  }
-}
+import { leerPropio, useVista } from "./vista";
 
 const aTexto = (p: Punto) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
 function aPunto(t: string | null): Punto | null {
@@ -57,70 +47,20 @@ const bordeDe = (b: Barrio) => b.borde.map(([x, y]): [number, number] => [y, x])
 
 /** El filtro y las capas siguen puestos al volver del foro, y se pierden al cerrar la página. */
 const memoria: { filtro: Filtro; extras: Extra[] } = { filtro: SIN_FILTRO, extras: [] };
-
-/**
- * Lo que muestra el panel vive en la dirección (?ver=…): así funciona el botón de volver del teléfono
- * y se puede compartir un aviso.
- */
-function useVista() {
-  const q = useSearchParams();
-  const abierta = q.get("ver") !== null;
-  const empujada = useRef(false);
-  const ir = useCallback((v: Record<string, string>) => {
-    const url = `/?${new URLSearchParams(v)}`;
-    if (abierta) return history.replaceState(null, "", url);
-    empujada.current = true;
-    history.pushState(null, "", url);
-  }, [abierta]);
-  const cerrar = useCallback(() => {
-    if (empujada.current) history.back();
-    else history.replaceState(null, "", "/");
-    empujada.current = false;
-  }, []);
-  useEffect(() => {
-    const alVolver = () => void (empujada.current = false);
-    addEventListener("popstate", alVolver);
-    return () => removeEventListener("popstate", alVolver);
-  }, []);
-  const tipo = LISTA_TIPOS.find((t) => t === q.get("tipo")) ?? null;
-  const ver = q.get("ver");
-  return { ver: ver === "marcar" && !tipo ? "reportar" : ver, tipo, id: q.get("id"), en: q.get("en"), revisar: q.has("elegido"), ir, cerrar };
-}
-
-/** Arrastrar hacia abajo la hoja del teléfono la cierra, como en cualquier app. */
-function useArrastre(cerrar: () => void) {
-  const hoja = useRef<HTMLElement>(null);
-  const desde = useRef<number | null>(null);
-  const mover = (y: number) => void (hoja.current!.style.transform = y > 0 ? `translateY(${y}px)` : "");
-  return {
-    hoja,
-    agarre: {
-      onPointerDown: (e: React.PointerEvent) => {
-        desde.current = e.clientY;
-        e.currentTarget.setPointerCapture(e.pointerId);
-      },
-      onPointerMove: (e: React.PointerEvent) => desde.current !== null && mover(e.clientY - desde.current),
-      onPointerUp: (e: React.PointerEvent) => {
-        const y = e.clientY - (desde.current ?? e.clientY);
-        desde.current = null;
-        mover(0);
-        if (y > 50) cerrar();
-      },
-      onPointerCancel: () => {
-        desde.current = null;
-        mover(0);
-      },
-    },
-  };
-}
+const recordar = (x: Partial<typeof memoria>) => void Object.assign(memoria, x);
 
 export default function Inicio() {
-  const { ver, tipo, id, en, revisar, ir, cerrar } = useVista();
-  const { hoja, agarre } = useArrastre(cerrar);
+  const { ver, tipo, id, en, que, sinMapa, ir, cerrar } = useVista();
+  const ancho = useAncho();
+  const acostado = useAcostado();
+  const inicio = !ver || (ver === "avisos" && !ancho && !acostado);
+  /** En el teléfono el mapa ocupa todo y lo demás va en una hoja que se desliza. Al marcar no: ahí el mapa no puede cambiar de tamaño. */
+  const enHoja = !ancho && !acostado && (inicio || (!sinMapa && ver !== "marcar" && ver !== "listo"));
+  const hoja = useRef<HTMLElement>(null);
   const mapaRef = useRef<L.Map | null>(null);
   const { yo, pedir } = useUbicacion();
   const [estado, setEstado] = useState<Estado | null>(null);
-  const router = useRouter();
+  const meses = useTurnos();
   const [ahora, setAhora] = useState(() => Date.now());
   const [sinRed, setSinRed] = useState(false);
   const [propio, setPropio] = useState(leerPropio);
@@ -211,6 +151,15 @@ export default function Inicio() {
 
   // Al cambiar lo que muestra el panel: arriba de todo y con el foco ahí, para quien usa teclado o lector de pantalla
   const vista = [ver, tipo, id, en].join("|");
+  const [subida, setSubida] = useState({ vista, si: false });
+  if (subida.vista !== vista) setSubida({ vista, si: false });
+  /** En el inicio, abierta es la lista de avisos y tiene su dirección. En lo demás, solo se ve más. */
+  const abierta = enHoja && (inicio ? ver === "avisos" : subida.si);
+  function subir(abrir: boolean) {
+    if (!inicio) setSubida({ vista, si: abrir });
+    else if (abrir) ir({ ver: "avisos" });
+    else cerrar();
+  }
   const vistaAnterior = useRef(vista);
   useEffect(() => {
     if (vistaAnterior.current === vista) return;
@@ -219,12 +168,20 @@ export default function Inicio() {
     // El buscador pone el foco en su campo
     if (ver !== "buscar") hoja.current?.focus({ preventScroll: true });
   }, [vista, hoja, ver]);
+  useDeslizar(hoja, { clave: !enHoja ? null : inicio ? INICIO : vista, abierta, alCambiar: subir, alBajar: inicio ? undefined : cerrar });
 
   useEffect(() => {
-    const verTodo = () => void mapaRef.current?.setView(CENTRO, 14);
+    const verTodo = () => void (mapaRef.current && verCiudad(mapaRef.current));
     addEventListener(VER_TODO, verTodo);
     return () => removeEventListener(VER_TODO, verTodo);
   }, []);
+
+  useEffect(() => {
+    if (!ver) return;
+    const conEscape = (e: KeyboardEvent) => void (e.key === "Escape" && cerrar());
+    addEventListener("keydown", conEscape);
+    return () => removeEventListener("keydown", conEscape);
+  }, [ver, cerrar]);
 
   const sinUbicacion = (f: Falla) =>
     avisar(f === "bloqueada" ? "La ubicación está bloqueada. Activala para esta página en los permisos del navegador." : "No pudimos ver tu ubicación. Fijate que esté prendida en el teléfono.");
@@ -274,25 +231,24 @@ export default function Inicio() {
     const d = await mandar<{ tardo: number }>("puente", { accion: "cruzar" });
     if (!d) return;
     setPropio((p) => ({ ...p, fila: null }));
-    avisar(`¡Gracias! Tardaste ${duracion(d.tardo)}. Ya les sirve a los que vienen atrás.`);
+    avisar(`Gracias. Tardaste ${duracion(d.tardo)}, y ya les sirve a los que vienen atrás.`);
   }
   async function salir() {
     if (await mandar("puente", { accion: "salir" })) setPropio((p) => ({ ...p, fila: null }));
   }
   const cartelAduana = useMemo(() => {
-    const t = estado && ([["Foz", estado.puente.ida], ["Arg.", estado.puente.vuelta]] as const).flatMap(([n, e]) => {
+    const t = estado && ([["A Foz", estado.puente.ida], ["A Argentina", estado.puente.vuelta]] as const).flatMap(([n, e]) => {
       const min = tiempo(e, ahora);
-      return min ? [`${n} ${min} min`] : [];
+      return min ? [`${n}, ${min} minutos`] : [];
     });
-    return t?.length ? t.join(" · ") : "¿Hay fila?";
+    return t?.length ? t.join(". ") : "Sin datos de la fila";
   }, [estado, ahora]);
 
   // ===== Reportes =====
   const todos = useMemo(() => armarAvisos((estado?.reportes ?? []).filter((r) => r.vence > ahora)), [estado, ahora]);
-  const elegido = ver === "aviso" ? todos.find((a) => a.clave === id) : undefined;
+  // El recién publicado se busca por su reporte: si completó un barrio, ya es parte de otro aviso
+  const elegido = ver === "aviso" ? todos.find((a) => a.clave === id) : ver === "listo" ? todos.find((a) => a.reportes.some((r) => r.id === id)) : undefined;
   const cuentas = useMemo(() => contar(filtro, todos, foro), [filtro, todos, foro]);
-  // Lo que más hay va primero. Respeta el barrio filtrado, porque al elegir un problema el barrio queda puesto
-  const enElMapa = [...LISTA_TIPOS, ...CAPAS_FORO].map((c) => ({ capa: c, n: cuentas.capa(c) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 6);
   const avisos = useMemo(() => todos.filter((a) => pasa(filtro, a.tipo, a.reportes[0].barrio)), [todos, filtro]);
   // El que se está mirando se ve aunque el filtro lo deje afuera
   const enMapa = useMemo(() => (elegido && !avisos.includes(elegido) ? [...avisos, elegido] : avisos), [avisos, elegido]);
@@ -302,17 +258,17 @@ export default function Inicio() {
     return b && bordeDe(b);
   }, [filtro.barrio]);
   function filtrar(f: Filtro) {
-    memoria.filtro = f;
+    recordar({ filtro: f });
     setFiltro(f);
   }
-  /** Si el mapa está en otro lado, "Ver 7 resultados" no mostraría ninguno. */
+  /** Si el mapa está en otro lado, elegir "Luz" no mostraría ninguno. */
   function encontrar(f: Filtro) {
     const puntos = [
       ...todos.filter((a) => pasa(f, a.tipo, a.reportes[0].barrio)).map((a) => a.reportes[0]),
       ...foro.filter((p) => pasa(f, capaDe(p), p.lugar.barrio)).map((p) => p.lugar),
     ].map((p): [number, number] => [p.lat, p.lng]);
     if (!hayFiltro(f) || !puntos.length) return;
-    // Cuando la hoja ya bajó y el mapa volvió a su tamaño
+    // Cuando el mapa ya volvió a su tamaño
     setTimeout(() => {
       const m = mapaRef.current;
       m?.invalidateSize({ animate: false });
@@ -320,15 +276,17 @@ export default function Inicio() {
     }, 60);
   }
   function sumar(e: Extra[]) {
-    memoria.extras = e;
+    recordar({ extras: e });
     setExtras(e);
   }
   const barrioElegido = ver === "barrio" ? barrioPorId(id) : null;
   const sitio = ver === "sitio" ? lugarPorId(id) : null;
+  const farmacia = meses && turnoDe(meses, ahora);
+  const sitioTurno = farmacia && lugarPorId(farmacia.farmacia.sitio);
   // El que se está mirando se ve aunque su grupo no esté puesto
   const sitios = useMemo(
-    () => LUGARES.filter((l) => l === sitio || (extras.includes(l.grupo) && (!filtro.barrio || l.barrio === filtro.barrio))),
-    [extras, sitio, filtro.barrio],
+    () => LUGARES.filter((l) => l !== sitioTurno && (l === sitio || (extras.includes(l.grupo) && (!filtro.barrio || l.barrio === filtro.barrio)))),
+    [extras, sitio, sitioTurno, filtro.barrio],
   );
   const trazos = useMemo(() => {
     const t: Record<string, Linea> = {};
@@ -358,10 +316,13 @@ export default function Inicio() {
   }, [ver, id, calles]);
   // De a 500 m: así el mapa no se mueve solo cada vez que la fila crece un poco
   const [filaIda, filaVuelta] = SENTIDOS.map((s) => Math.ceil((estado?.puente[s].cola?.metros ?? 0) / 500) * 500);
+  const zonaElegida = elegido?.zona ?? null;
   const encuadre = useMemo(() => {
     if (ver === "puente") return filaIda || filaVuelta ? [tramo("ida", filaIda), tramo("vuelta", filaVuelta)] : null;
-    return calle?.tramos ?? (barrioElegido && [bordeDe(barrioElegido)]);
-  }, [ver, filaIda, filaVuelta, calle, barrioElegido]);
+    // De un corte interesa hasta dónde llega: el barrio entero
+    const barrio = barrioElegido ?? barrioPorId(zonaElegida);
+    return calle?.tramos ?? (barrio && [bordeDe(barrio)]);
+  }, [ver, filaIda, filaVuelta, calle, barrioElegido, zonaElegida]);
   const callesDelBarrio = useMemo(() => (barrioElegido && calles ? calles.callesEn(barrioElegido.borde) : null), [barrioElegido, calles]);
   const enCalle = useMemo(
     () => (calle ? todos.filter((a) => !TIPOS[a.tipo].porBarrio && calles!.cuadraDe(a.reportes[0], 30)?.calle === calle.nombre) : []),
@@ -385,9 +346,10 @@ export default function Inicio() {
   const destino =
     ver === "puente" ? (encuadre || !estado ? null : `${aTexto(ADUANA)},15`)
     : lugar ? `${aTexto(lugar)},16`
-    : marcando && aPunto(en) ? `${en},17`
+    : marcando ? (aPunto(en) ? `${en},17` : `${aTexto(CENTRO)},16`)
     : sitio ? `${aTexto(sitio)},16`
-    : elegido ? `${aTexto(elegido.reportes[0])},${elegido.zona ? 14 : 16}`
+    : ver === "farmacia" && sitioTurno ? `${aTexto(sitioTurno)},16`
+    : elegido && !elegido.zona ? `${aTexto(elegido.reportes[0])},16`
     : null;
 
   function tocar(p: Punto, metros: number) {
@@ -403,7 +365,7 @@ export default function Inicio() {
     if (r.tipo === "esquina") return ir({ ver: "lugar", en: aTexto(r.punto) });
     if (r.tipo === "sitio") return ir({ ver: "sitio", id: r.id });
     if (r.tipo === "puente") return ir({ ver: "puente" });
-    if (r.tipo === "turno") return router.push("/farmacias");
+    if (r.tipo === "turno") return ir({ ver: "farmacia" });
     // El barrio se suma a los problemas que ya estén filtrados
     const f = r.tipo === "barrio" ? { ...filtro, barrio: r.id } : { ...filtro, capas: [r.capa] };
     filtrar(f);
@@ -413,7 +375,7 @@ export default function Inicio() {
 
   function marcar(t: TipoReporte, desde?: Punto) {
     // Sin un punto elegido arranca donde esté el mapa, acercado para que se distingan las calles
-    ir({ ver: "marcar", tipo: t, en: aTexto(desde ?? centro), ...(desde && { elegido: "1" }) });
+    ir({ ver: "marcar", tipo: t, en: aTexto(desde ?? centro) });
   }
 
   function ubicarme() {
@@ -431,15 +393,12 @@ export default function Inicio() {
 
   async function confirmar(t: TipoReporte) {
     const p = (!porBarrio && foco?.cuadra?.punto) || centro;
-    const d = await mandar<{ id: string; que: "nuevo" | "sumado" | "repetido" }>("reportes", { tipo: t, lat: p.lat, lng: p.lng });
+    const d = await mandar<{ id: string; que: Termino }>("reportes", { tipo: t, lat: p.lat, lng: p.lng });
     if (!d) return;
     if (d.que === "nuevo") setPropio((x) => ({ ...x, reportes: [d.id, ...x.reportes].slice(0, 50) }));
     if (d.que === "sumado") setPropio((x) => ({ ...x, votos: { ...x.votos, [d.id]: "si" } }));
     filtrar(SIN_FILTRO);
-    cerrar();
-    avisar(
-      { nuevo: "Gracias, ya está en el mapa.", sumado: "Ya lo habían avisado: sumamos tu confirmación.", repetido: "Ese ya lo habías avisado." }[d.que],
-    );
+    ir({ ver: "listo", id: d.id, que: d.que });
   }
 
   async function votar(voto: "si" | "no") {
@@ -451,135 +410,199 @@ export default function Inicio() {
       votos: Object.fromEntries([...ids.map((x) => [x, voto] as const), ...Object.entries(p.votos).filter(([x]) => !ids.includes(x))].slice(0, 200)),
     }));
     if (mio) cerrar();
-    avisar(mio ? "Listo, lo sacamos." : "Gracias por avisar.");
+    avisar(mio ? "Listo, lo sacamos del mapa." : "Gracias por avisar.");
   }
 
-  const verAviso = (clave: string) => ver !== "marcar" && ir({ ver: "aviso", id: clave });
-  const verBarrio = (b: string) => ver !== "marcar" && ir({ ver: "barrio", id: b });
-  const verSitio = (s: string) => ver !== "marcar" && ir({ ver: "sitio", id: s });
-  const vistazo = <Vistazo estado={estado} ahora={ahora} fila={propio.fila} onPuente={() => ir({ ver: "puente" })} />;
-  const lista = (conCierre: boolean) => (
-    <Lista
-      avisos={avisos} foro={publicaciones} filtro={resumen(filtro)} ahora={ahora} cargado={Boolean(estado)} onElegir={verAviso}
-      onQuitarFiltro={() => filtrar(SIN_FILTRO)}
-      onReportar={() => ir({ ver: "reportar" })} onCerrar={conCierre ? cerrar : undefined}
-    />
+  // Mientras se marca un lugar, tocar otra cosa del mapa no saca de ahí
+  const libre = ver !== "marcar";
+  // Desde la lista del teléfono, volver lleva otra vez a la lista
+  const verAviso = (clave: string) => libre && ir({ ver: "aviso", id: clave }, ver === "avisos" || undefined);
+  const verBarrio = (b: string) => libre && ir({ ver: "barrio", id: b });
+  const verSitio = (s: string) => libre && ir(s === sitioTurno?.id ? { ver: "farmacia" } : { ver: "sitio", id: s });
+  const verTurno = () => libre && ir({ ver: "farmacia" });
+  const verPuente = () => libre && ver !== "puente" && ir({ ver: "puente" });
+  const reportar = () => ir({ ver: "reportar" });
+  function elegirSolapa(f: Filtro) {
+    filtrar(f);
+    encontrar(f);
+  }
+
+  const filtrada = hayFiltro(filtro);
+  const unTipo = filtro.capas.length === 1 && filtro.capas[0] in TIPOS ? TIPOS[filtro.capas[0] as TipoReporte] : null;
+  /** "3 cortes de luz en Villa Alta", "12 avisos". */
+  const cuantos = !estado ? (sinRed ? "Sin conexión" : "Viendo qué pasa…") : [
+    unTipo ? (avisos.length ? plural(avisos.length, ...unTipo.cuenta) : `No hay ${unTipo.cuenta[1]}`)
+      : filtro.capas.length === 1 ? `${nombreCapa(filtro.capas[0])}: ${publicaciones.length || "nada"} en el mapa`
+      : filtrada && cuentas.total ? plural(cuentas.total, "resultado")
+      : !filtrada && todos.length ? plural(todos.length, "aviso") : "Nada por ahora",
+    barrioPorId(filtro.barrio)?.nombre,
+  ].filter(Boolean).join(" en ");
+  const lista = <Lista avisos={avisos} foro={publicaciones} filtrada={filtrada} solo={Boolean(unTipo)} ahora={ahora} cargado={Boolean(estado)} sinRed={sinRed} onElegir={verAviso} onReportar={reportar} />;
+  const tituloLista = <h2>{estado && todos.length ? `${plural(todos.length, "aviso")} ahora` : "Avisos"}</h2>;
+  /** "Villa Alta, Santa Rita". */
+  const lugares = [...new Set([...avisos.map((a) => enEsquina(donde(a))), ...publicaciones.map((p) => p.titulo)])].join(", ");
+  const solapas = <SolapasAvisos filtro={filtro} onFiltro={elegirSolapa} />;
+
+  function contenido() {
+    if (ver === "farmacia") return <VerFarmacia meses={meses} ahora={ahora} onSitio={verSitio} onCerrar={cerrar} />;
+    if (ver === "puente")
+      return (
+        <Puente
+          estado={estado} ahora={ahora} fila={propio.fila} ocupado={ocupado} onEntrar={entrar} onMarcar={marcarCola} onCruzar={cruzar} onSalir={salir}
+          onCompartir={() => compartir(textoCompartir(estado!, Date.now()), "/?ver=puente")} onCerrar={cerrar}
+        />
+      );
+    if (ver === "reportar") return <ElegirTipo onElegir={(t) => marcar(t)} onCerrar={cerrar} />;
+    if (marcando)
+      return (
+        <Marcar
+          tipo={marcando} ocupado={ocupado} adentro={foco?.adentro ?? true} lugar={(porBarrio ? null : foco?.nombre) ?? (foco?.barrio ? conBarrio(foco.barrio) : null)}
+          onUbicarme={ubicarme} onConfirmar={() => confirmar(marcando)} onCerrar={cerrar}
+        />
+      );
+    if (ver === "listo" && (elegido || !estado) && (que === "nuevo" || que === "sumado" || que === "repetido"))
+      return <Listo que={que} aviso={elegido} onOtra={reportar} onCompartir={() => compartirAviso()} onCerrar={cerrar} />;
+    if (ver === "filtros" || ver === "capas")
+      return (
+        <QueVer
+          lugares={ver === "capas"} filtro={filtro} extras={extras} cuentas={cuentas} onFiltro={filtrar} onExtras={sumar}
+          onIr={(v) => ir({ ver: v })} onBarrios={() => ir({ ver: "barrios" })} onCerrar={() => { cerrar(); encontrar(filtro); }}
+        />
+      );
+    if (ver === "barrios") return <ListaBarrios cuantos={cuentas.barrio} onElegir={verBarrio} onCerrar={cerrar} />;
+    if (barrioElegido)
+      return (
+        <VerBarrio
+          barrio={barrioElegido} calles={callesDelBarrio} ahora={ahora} onAviso={verAviso} onSitio={verSitio} onCerrar={cerrar}
+          avisos={todos.filter((a) => a.reportes[0].barrio === barrioElegido.id)} posts={foro.filter((p) => p.lugar.barrio === barrioElegido.id)}
+          onSolo={() => {
+            filtrar({ barrio: barrioElegido.id, capas: [] });
+            cerrar();
+          }}
+        />
+      );
+    if (sitio) return <VerSitio sitio={sitio} turno={farmacia} onAvisar={() => tocar(sitio, 60)} onBarrio={() => verBarrio(sitio.barrio!)} onTurno={verTurno} onCerrar={cerrar} />;
+    if (ver === "buscar")
+      return (
+        <Buscador
+          etiqueta="Calle, esquina o barrio" enfocar onElegir={alBuscar}
+          antes={<button type="button" className="volver" aria-label="Volver al mapa" onClick={cerrar}><Icono n="volver" /></button>}
+        >
+          <h2 className="oculto">Buscar</h2>
+          <Sugerencias turno={farmacia} onUbicarme={() => { cerrar(); ubicarme(); }} onElegir={alBuscar} />
+        </Buscador>
+      );
+    if (calle)
+      return (
+        <Calle
+          nombre={calle.nombre} esquinas={calle.esquinas} cerca={enCalle} posts={foro.filter((p) => p.lugar.calle === calle.nombre)} ahora={ahora}
+          onAviso={verAviso} onEsquina={(p) => ir({ ver: "lugar", en: aTexto(p) })} onCerrar={cerrar}
+        />
+      );
+    if (lugar)
+      return (
+        <Lugar
+          nombre={foco?.nombre ?? null} barrio={foco?.barrio ? conBarrio(foco.barrio) : null} ahora={ahora}
+          cerca={todos.filter((a) =>
+            TIPOS[a.tipo].porBarrio ? foco?.barrio && a.reportes[0].barrio === foco.barrio.id : distancia(a.reportes[0], lugar) < 80,
+          )}
+          posts={sobreEsto} escribir={`/foro/nuevo?${new URLSearchParams({ en: aTexto(lugar) })}`} corregir={`/sugerencias?${new URLSearchParams({ tema: "calle", en: aTexto(lugar) })}`}
+          onAviso={verAviso} onElegir={(t) => marcar(t, lugar)} onCerrar={cerrar} onBarrio={() => verBarrio(foco!.barrio!.id)}
+        />
+      );
+    if (ver === "aviso" && elegido)
+      return (
+        <Detalle
+          aviso={elegido} ahora={ahora} ocupado={ocupado} propio={elegido.reportes.some((r) => propio.reportes.includes(r.id))}
+          voto={elegido.reportes.map((r) => propio.votos[r.id]).find(Boolean)}
+          onVotar={votar} onTambien={() => marcar(elegido.tipo, elegido.reportes[0])} onCompartir={() => compartirAviso()} onCerrar={cerrar}
+        />
+      );
+    const seFue = (ver === "aviso" || ver === "listo") && estado;
+    if (ver)
+      return (
+        <>
+          <Titulo onVolver={cerrar}>{seFue ? "Ese aviso ya no está" : cuantos}</Titulo>
+          {seFue && <p className="bajada">Se resolvió o venció. Esto es lo que hay ahora.</p>}
+          {ver === "avisos" && !ancho && solapas}
+          {lista}
+        </>
+      );
+    // Sin nada elegido. Con un filtro, primero lo que se está buscando; pero si está en la fila, que se acuerde de avisar
+    const filaPuente = <FilaPuente estado={estado} sinRed={sinRed} ahora={ahora} fila={propio.fila} onVer={verPuente} />;
+    return filtrada ? (
+      <>
+        {propio.fila && filaPuente}
+        <h2>{cuantos}</h2>
+        {lista}
+      </>
+    ) : (
+      <>
+        <BloqueTurno />
+        {filaPuente}
+        {tituloLista}
+        {lista}
+      </>
+    );
+  }
+  const alternar = () => subir(!abierta);
+  const contenidoHoja = () => (
+    <>
+      <Asoma abierta={abierta} que={inicio ? "Lista de avisos" : "Más datos"} onAlternar={alternar}>
+        {inicio && (filtrada ? (
+          <button type="button" className="pregunta-rapida" onClick={alternar}>
+            <strong>{cuantos}</strong>
+            <span>{lugares || (estado ? "Nadie avisó nada de esto por ahora" : sinRed && "No pudimos traer los avisos")}</span>
+          </button>
+        ) : <DosDatos meses={meses} estado={estado} sinRed={sinRed} ahora={ahora} fila={propio.fila} onTurno={verTurno} onPuente={verPuente} />)}
+      </Asoma>
+      <div id="hoja-lista" className="hoja-lista" inert={inicio && !abierta}>
+        <div className="panel">{inicio ? <>{!filtrada && tituloLista}{lista}</> : contenido()}</div>
+      </div>
+    </>
   );
+  const compartirAviso = () => compartir(titulo(elegido!), `/?${new URLSearchParams({ ver: "aviso", id: elegido!.clave })}`);
 
+  // En el teléfono, una lista tapa el mapa: lo de abajo no se tiene que poder tocar ni leer
+  const tapado = sinMapa && !ancho;
+  const avisoSinRed = sinRed && <p className="sin-red">Sin conexión.{estado && ` Los avisos son de hace ${duracion(Math.max(MIN, ahora - estado.ahora))}.`}</p>;
   return (
-    <div className={`pantalla ver-${ver ?? "mapa"}`}>
-      <Mapa
-        mapaRef={mapaRef} avisos={enMapa} foro={publicaciones} todo={hayFiltro(filtro)} barrio={barrioVisto} trazos={trazos} elegido={elegido?.clave ?? null} resaltado={resaltado}
-        marcando={marcando && TIPOS[marcando].icono} destino={destino} encuadre={encuadre} puente={cartelAduana} colas={estado?.puente ?? null} ahora={ahora} yo={yo}
-        verBarrios={extras.includes("barrios")} verTransito={extras.includes("transito")} sitios={sitios} sitio={sitio?.id ?? null}
-        onBarrio={verBarrio} onSitio={verSitio} onSinTransito={() => avisar("No se pudo cargar el tránsito. Probá de nuevo más tarde.")}
-        cuadraEn={calles && ((p, m) => calles.cuadraDe(p, m)?.puntos ?? null)}
-        onElegir={verAviso} onMover={setCentro} onTocar={tocar} onForo={(p) => ver !== "marcar" && ir({ ver: "lugar", en: aTexto(p) })} onAduana={() => ver !== "marcar" && ir({ ver: "puente" })}
-      >
-        <div className="arriba">
-          <div className="buscar-fila">
-            <button className="abrir-buscador" onClick={() => ir({ ver: "buscar" })}><Icono n="buscar" /> Buscar calle o barrio</button>
-            <button className="abrir-filtros" aria-label="Qué ver en el mapa" onClick={() => ir({ ver: "filtros" })}><Icono n="filtros" /></button>
-          </div>
-          <Chips filtro={filtro} extras={extras} onCambio={filtrar} onExtras={sumar} />
+    <div className={`pantalla ${inicio ? "inicio" : `${sinMapa ? "sin-mapa" : "con-mapa"} ver-${ver}`} ${enHoja ? "con-hoja" : ""}`}>
+      {inicio && !ancho && (
+        <div className="encabezado">
+          <Marca /><Demo />
+          <Link className="cuadrado" href="/?ver=buscar" aria-label="Buscar calle o barrio" onClick={(e) => { e.preventDefault(); ir({ ver: "buscar" }); }}><Icono n="buscar" /></Link>
         </div>
-        <button className="ubicarme" aria-label="Dónde estoy" title="Dónde estoy" onClick={ubicarme}><Icono n="ubicar" /></button>
-        <div className="mensaje" role="status">{mensaje && <p>{mensaje}</p>}</div>
-      </Mapa>
-
+      )}
+      {(ancho || inicio) && solapas}
+      {enHoja && avisoSinRed}
+      {/* Antes que el mapa: con teclado o lector de pantalla no hay que pasar por todas las marcas para llegar */}
       <aside ref={hoja} tabIndex={-1} className="hoja" aria-label="Información">
-        {ver && <div className="agarre" {...agarre} />}
-        {ver === "puente" && <Puente
-          estado={estado} ahora={ahora} fila={propio.fila} ocupado={ocupado}
-          onEntrar={entrar} onMarcar={marcarCola} onCruzar={cruzar} onSalir={salir} onCompartir={() => compartir(textoCompartir(estado!, Date.now()), "/?ver=puente")} onCerrar={cerrar}
-        />}
-        <div className="panel">
-          {sinRed && (
-            <p className="sin-red">Sin conexión.{estado && ` Estos datos son de hace ${duracion(Math.max(MIN, ahora - estado.ahora))}.`}</p>
-          )}
-          {ver === "puente" ? (
-            <ComoFunciona />
-          ) : ver === "reportar" ? (
-            <ElegirTipo onElegir={(t) => marcar(t)} onCerrar={cerrar} />
-          ) : ver === "marcar" ? (
-            <Marcar
-              tipo={tipo!} ocupado={ocupado} adentro={foco?.adentro ?? true} revisar={revisar}
-              donde={(porBarrio ? null : foco?.nombre) ?? (foco?.barrio ? conBarrio(foco.barrio) : null)}
-              onUbicarme={ubicarme} onConfirmar={() => confirmar(tipo!)} onCerrar={cerrar}
-            />
-          ) : ver === "filtros" || ver === "capas" ? (
-            <>
-              <Solapas capas={ver === "capas"} onIr={(v) => ir({ ver: v })} onCerrar={cerrar} />
-              {ver === "capas" ? <Capas extras={extras} onCambio={sumar} onBarrios={() => ir({ ver: "barrios" })} onCerrar={cerrar} />
-              : <Filtros filtro={filtro} cuentas={cuentas} onCambio={filtrar} onCerrar={() => { cerrar(); encontrar(filtro); }} />}
-            </>
-          ) : ver === "barrios" ? (
-            <ListaBarrios cuantos={cuentas.barrio} onElegir={verBarrio} onCerrar={cerrar} />
-          ) : barrioElegido ? (
-            <VerBarrio
-              barrio={barrioElegido} calles={callesDelBarrio} ahora={ahora} onAviso={verAviso} onSitio={verSitio} onCerrar={cerrar}
-              avisos={todos.filter((a) => a.reportes[0].barrio === barrioElegido.id)} posts={foro.filter((p) => p.lugar.barrio === barrioElegido.id)}
-              onSolo={() => {
-                filtrar({ barrio: barrioElegido.id, capas: [] });
-                cerrar();
-              }}
-            />
-          ) : sitio ? (
-            <VerSitio sitio={sitio} onAvisar={() => tocar(sitio, 60)} onBarrio={() => verBarrio(sitio.barrio!)} onCerrar={cerrar} />
-          ) : ver === "buscar" ? (
-            <>
-              <Titulo onCerrar={cerrar}>Buscar en el mapa</Titulo>
-              <Buscador etiqueta="Calle, esquina o barrio" enfocar onElegir={alBuscar}>
-                <button className="btn btn-borde btn-icono" onClick={() => { cerrar(); ubicarme(); }}><Icono n="ubicar" /> Usar mi ubicación</button>
-                <Sugerencias ahora={enElMapa} onElegir={alBuscar} />
-                <p className="nota">También podés escribir una esquina, como “Misiones y Brasil”.</p>
-              </Buscador>
-            </>
-          ) : calle ? (
-            <Calle
-              nombre={calle.nombre} esquinas={calle.esquinas} cerca={enCalle} posts={foro.filter((p) => p.lugar.calle === calle.nombre)} ahora={ahora}
-              onAviso={verAviso} onEsquina={(p) => ir({ ver: "lugar", en: aTexto(p) })} onCerrar={cerrar}
-            />
-          ) : lugar ? (
-            <Lugar
-              nombre={foco?.nombre ?? null} barrio={foco?.barrio ? conBarrio(foco.barrio) : null} ahora={ahora}
-              cerca={todos.filter((a) =>
-                TIPOS[a.tipo].porBarrio ? foco?.barrio && a.reportes[0].barrio === foco.barrio.id : distancia(a.reportes[0], lugar) < 80,
-              )}
-              posts={sobreEsto} escribir={`/foro/nuevo?${new URLSearchParams({ en: aTexto(lugar) })}`} corregir={`/sugerencias?${new URLSearchParams({ tema: "calle", en: aTexto(lugar) })}`}
-              onAviso={verAviso} onElegir={(t) => marcar(t, lugar)} onCerrar={cerrar}
-              onBarrio={() => verBarrio(foco!.barrio!.id)}
-            />
-          ) : elegido ? (
-            <Detalle
-              aviso={elegido} ahora={ahora} ocupado={ocupado}
-              propio={elegido.reportes.some((r) => propio.reportes.includes(r.id))}
-              voto={elegido.reportes.map((r) => propio.votos[r.id]).find(Boolean)}
-              onVotar={votar} onTambien={() => marcar(elegido.tipo, elegido.reportes[0])}
-              onCompartir={() => compartir(titulo(elegido), `/?${new URLSearchParams({ ver: "aviso", id: elegido.clave })}`)}
-              onCerrar={cerrar}
-            />
-          ) : ver ? (
-            <>
-              {ver === "aviso" && estado && <p className="sin-red">Ese aviso ya no está: se resolvió o venció.</p>}
-              {lista(true)}
-            </>
-          ) : (
-            <>
-              <div className="asomar">
-                <button onClick={() => ir({ ver: "avisos" })}>
-                  <small>{hayFiltro(filtro) ? `Solo: ${resumen(filtro)}` : "En la ciudad"}</small>
-                  <b>{!estado ? "…" : hayFiltro(filtro) ? (cuentas.total ? plural(cuentas.total, "resultado") : "No hay nada") : todos.length ? plural(todos.length, "aviso") : "Todo tranquilo"} <Icono n="arriba" /></b>
-                </button>
-                {vistazo}
-              </div>
-              <div className="solo-ancho">{vistazo}{lista(false)}</div>
-            </>
-          )}
-        </div>
+        {enHoja ? contenidoHoja() : <>{avisoSinRed}<div className="panel">{contenido()}</div></>}
       </aside>
-
-      {!propio.vioGuia && <Guia onCerrar={() => setPropio((p) => ({ ...p, vioGuia: true }))} />}
+      <div className="marco-mapa" inert={tapado}>
+        <Mapa
+          mapaRef={mapaRef} avisos={enMapa} foro={publicaciones} todo={filtrada} barrio={barrioVisto} trazos={trazos} elegido={elegido?.clave ?? null} resaltado={resaltado}
+          marcando={marcando} destino={destino} encuadre={encuadre} puente={cartelAduana} colas={estado?.puente ?? null} ahora={ahora} yo={yo}
+          verBarrios={extras.includes("barrios")} verTransito={extras.includes("transito")} sitios={sitios} sitio={sitio?.id ?? null}
+          turno={sitioTurno} queTurno={farmacia?.que ?? ""} viendoTurno={ver === "farmacia"} onTurno={verTurno}
+          onBarrio={verBarrio} onSitio={verSitio} onSinTransito={() => avisar("No se pudo cargar el tránsito. Probá de nuevo más tarde.")}
+          cuadraEn={calles && ((p, m) => calles.cuadraDe(p, m)?.puntos ?? null)}
+          onElegir={verAviso} onMover={setCentro} onTocar={tocar} onForo={(p) => libre && ir({ ver: "lugar", en: aTexto(p) })} onAduana={verPuente}
+        >
+          {!inicio && !ancho && <button className="cuadrado sobre-mapa volver-mapa" aria-label="Volver" onClick={cerrar}><Icono n="volver" /></button>}
+          {(ancho || inicio) && (
+            <>
+              <Puestos filtro={filtro} extras={extras} onFiltro={filtrar} onExtras={sumar} />
+              <button className="cuadrado sobre-mapa que-ver" aria-label="Qué ver en el mapa" title="Qué ver en el mapa" onClick={() => ir({ ver: "capas" })}><Icono n="capas" /></button>
+            </>
+          )}
+          <button className="cuadrado sobre-mapa ubicarme" aria-label="Dónde estoy" title="Dónde estoy" onClick={ubicarme}><Icono n="ubicar" /></button>
+          {inicio && !ancho && <button className="btn btn-principal avisar" onClick={reportar}><Icono n="mas" /> Avisar</button>}
+          {!ver && !propio.vioGuia && <Pista onCerrar={() => setPropio((p) => ({ ...p, vioGuia: true }))} />}
+        </Mapa>
+      </div>
+      <div className="mensaje" role="status">{mensaje && <p>{mensaje}</p>}</div>
     </div>
   );
 }

@@ -8,34 +8,33 @@ import { Icono } from "./Icono";
 /** Tocar “Mapa” estando en el mapa vuelve a mostrar toda la ciudad. */
 export const VER_TODO = "ver-todo";
 
-const ICONOS = { mapa: "mapa", noticias: "noticias", avisar: "mas", foro: "foro", mas: "menu" } as const;
-type Clave = keyof typeof ICONOS;
-
-const ITEMS: { clave: Clave; texto: string; href: string }[] = [
+const ITEMS = [
   { clave: "mapa", texto: "Mapa", href: "/" },
   { clave: "noticias", texto: "Noticias", href: "/noticias" },
-  { clave: "avisar", texto: "Avisar", href: "/?ver=reportar" },
   { clave: "foro", texto: "Foro", href: "/foro" },
-  { clave: "mas", texto: "Más", href: "/mas" },
-];
+  { clave: "menu", texto: "Más", href: "/mas" },
+] as const;
+type Clave = (typeof ITEMS)[number]["clave"];
 
-function activo(ruta: string, ver: string | null): Clave | null {
-  if (ruta === "/") return ver === "reportar" || ver === "marcar" ? "avisar" : "mapa";
+function activo(ruta: string): Clave {
+  if (ruta === "/") return "mapa";
   if (ruta === "/noticias") return "noticias";
-  if (ruta.startsWith("/foro")) return "foro";
-  return "mas";
+  return ruta.startsWith("/foro") ? "foro" : "menu";
 }
 
+/** En el teléfono, lo que se abre desde una lista ocupa toda la pantalla y se sale con la flecha. */
+const aPantallaEntera = (ruta: string, ver: string | null) => (ruta === "/" ? ver !== null && ver !== "avisos" : /^\/foro\/./.test(ruta));
+
 function Items({ ruta, ver }: { ruta: string; ver: string | null }) {
-  const actual = activo(ruta, ver);
+  const actual = activo(ruta);
   return (
-    <nav className="barra" aria-label="Secciones">
+    <nav className={`barra ${aPantallaEntera(ruta, ver) ? "no-movil" : ""}`} aria-label="Secciones">
       {ITEMS.map(({ clave, texto, href }) => (
-        // Entre pantallas del mapa no se apilan pasos: volver sale de la hoja, no la reabre
-        <Link key={clave} href={href} replace={ruta === "/" && (href === "/" || href.startsWith("/?"))} className={clave === "avisar" ? clave : undefined} aria-current={actual === clave ? "page" : undefined}
+        // En el mapa no se apilan pasos: volver sale de lo que se estaba mirando, no lo reabre
+        <Link key={clave} href={href} replace={ruta === "/" && href === "/"} aria-current={actual === clave ? "page" : undefined}
           onClick={clave === "mapa" ? () => dispatchEvent(new Event(VER_TODO)) : undefined}
         >
-          <Icono n={ICONOS[clave]} />
+          <Icono n={clave} />
           {texto}
         </Link>
       ))}

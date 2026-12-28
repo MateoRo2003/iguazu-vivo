@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CabeceraForo } from "@/componentes/Foro";
 import { BotonGoogle } from "@/componentes/Sesion";
 import { usuarioActual } from "@/lib/auth";
 import { HAY_GOOGLE } from "@/lib/config";
@@ -23,12 +24,18 @@ export default async function Entrar({ searchParams }: PageProps<"/entrar">) {
   const destino = destinoSeguro(callbackUrl);
   if (await usuarioActual()) redirect(destino);
   return (
-    <div className="columna">
-      <h1>Entrar al foro</h1>
-      <p>Usamos tu cuenta de Google solo para frenar abusos. Los demás no ven tu nombre ni tu correo, aunque elijas un apodo.</p>
-      <p className="nota">Al entrar aceptás las <Link href="/terminos">reglas</Link> y la <Link href="/privacidad">política de privacidad</Link>.</p>
+    <div className="columna entrar">
+      <CabeceraForo volver={destino} titulo={<h1>Entrar</h1>} />
+      <p>Hace falta solo para escribir en el foro. Para leerlo, avisar en el mapa o marcar la fila del puente, no.</p>
       {error && <p className="error" role="alert">No se pudo entrar. Probá de nuevo.</p>}
       {HAY_GOOGLE ? <BotonGoogle destino={destino} /> : <p className="caja">El ingreso con Google todavía no está configurado.</p>}
+      <dl>
+        <dt>Qué ven los demás</dt>
+        <dd>Tu apodo o “Anónimo”, lo que elijas cada vez. Nunca tu nombre, tu foto ni tu correo.</dd>
+        <dt>Para qué se usa Google</dt>
+        <dd>Para que puedas borrar lo que escribiste y para frenar abusos. Tu correo no se guarda: queda un código hecho a partir de él.</dd>
+      </dl>
+      <p className="nota">Al entrar aceptás las <Link href="/terminos#foro">reglas del foro</Link> y la <Link href="/privacidad#foro">política de privacidad</Link>.</p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Reglas de los reportes: vigencia, bajas y agrupado por barrio. Sin base de datos.
 
 import { barrioPorId } from "./barrios";
+import { abreviar, mayuscula } from "./textos";
 import { PARA_AGRUPAR, PARA_BAJAR, TIPOS, type Reporte, type TipoReporte } from "./tipos";
 
 /** Lo que se guarda. `quien` nunca sale del servidor. */
@@ -73,4 +74,11 @@ export function titulo(a: Aviso): string {
   const donde = TIPOS[a.tipo].porBarrio ? barrio : (r.lugar ?? barrio);
   // De un accidente se informa el tránsito, no el hecho
   return `${TIPOS[a.tipo].nombre}${donde ? ` en ${donde}` : ""}${a.tipo === "accidente" ? " – tránsito lento" : ""}`;
+}
+
+/** Solo el lugar, para los renglones que ya dicen de qué se trata: "Av. Brasil, entre…" o el barrio. */
+export function donde(a: Aviso): string {
+  const r = a.reportes[0];
+  const barrio = barrioPorId(r.barrio)?.nombre;
+  return mayuscula(abreviar((TIPOS[a.tipo].porBarrio ? barrio : (r.lugar ?? barrio)) ?? "Puerto Iguazú"));
 }

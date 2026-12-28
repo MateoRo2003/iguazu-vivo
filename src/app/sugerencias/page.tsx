@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Ahora } from "@/componentes/Ahora";
 import { Buzon } from "@/componentes/Buzon";
 import { barrioDe, barrioPorId, conBarrio } from "@/lib/barrios";
 import { TEMAS_BUZON, type Sugerencia, type TemaBuzon } from "@/lib/buzon";
@@ -27,5 +28,10 @@ export default async function Pagina({ searchParams }: { searchParams: Promise<R
     donde = mayuscula(lugarDe({ lat, lng }) ?? (b ? conBarrio(b) : ""));
     mapa = { en: `${lat.toFixed(5)},${lng.toFixed(5)}` };
   }
-  return <Buzon key={`${tema}|${donde}`} tema={tema} donde={donde} mapa={mapa} />;
+  return (
+    <div className="con-lado">
+      <Buzon key={`${tema}|${donde}`} tema={tema} donde={donde} mapa={mapa} />
+      <Ahora />
+    </div>
+  );
 }

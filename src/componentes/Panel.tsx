@@ -1,125 +1,120 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, type ReactNode } from "react";
 import { barrioPorId } from "@/lib/barrios";
-import type { Punto } from "@/lib/geo";
-import { capaDe, iconoCapa } from "@/lib/filtros";
 import { entidad, entidadDe } from "@/lib/entidades";
-import { leQueda, titulo, type Aviso } from "@/lib/reportes";
+import { capaDe, iconoCapa } from "@/lib/filtros";
+import type { Punto } from "@/lib/geo";
+import { donde, leQueda, type Aviso } from "@/lib/reportes";
 import { claseDe, type EnMapa } from "@/lib/temas";
-import { duracion, mayuscula, plural } from "@/lib/textos";
-import { DIA, GRUPOS, LISTA_TIPOS, PARA_CONFIRMAR, TIPOS, type Grupo, type TipoReporte } from "@/lib/tipos";
+import { abreviar, antiguedad, duracion, enEsquina, mayuscula, plural } from "@/lib/textos";
+import { GRUPOS, LISTA_TIPOS, TIPOS, type Grupo, type TipoReporte } from "@/lib/tipos";
 import { Icono } from "./Icono";
+import { Renglon, RenglonesCargando } from "./Menu";
+import { Titulo } from "./Titulo";
 
-const vecinos = (n: number) => plural(n, "vecino");
 export const LISTA_GRUPOS = Object.keys(GRUPOS) as Grupo[];
 
+const cuantos = (a: Aviso) => (a.zona ? a.reportes.length : a.reportes[0].confirmaciones);
+/** De un accidente se informa el tránsito, no el hecho. */
+export const nombreDe = (t: TipoReporte) => (t === "accidente" ? "Accidente, tránsito lento" : TIPOS[t].nombre);
+
+/** "Lo confirman 4 vecinos". Un barrio pintado son varios que avisaron lo mismo. */
 function respaldo(a: Aviso): string {
-  if (a.zona) return `Lo reportaron ${vecinos(a.reportes.length)}`;
-  const n = a.reportes[0].confirmaciones;
-  if (n >= PARA_CONFIRMAR) return `Confirmado por ${vecinos(n)}`;
-  return n ? `Lo ${n === 1 ? "confirmó" : "confirmaron"} ${vecinos(n)}` : "Sin confirmar todavía";
+  const n = cuantos(a);
+  if (a.zona) return `Lo avisaron ${plural(n, "vecino")}`;
+  return n ? `Lo ${n === 1 ? "confirma" : "confirman"} ${plural(n, "vecino")}` : "Nadie lo confirmó todavía";
 }
 
-export function Titulo({ children, onCerrar }: { children: React.ReactNode; onCerrar(): void }) {
-  return (
-    <div className="detalle-titulo">
-      <h2>{children}</h2>
-      <button className="cerrar" aria-label="Cerrar" onClick={onCerrar}><Icono n="cerrar" /></button>
-    </div>
-  );
+/** A la derecha del renglón: hace cuánto y cuántos lo confirman. */
+export function Hace({ aviso, ahora }: { aviso: Aviso; ahora: number }) {
+  const n = cuantos(aviso);
+  return <>{antiguedad(ahora - aviso.reportes[0].creado)}<small>{n ? plural(n, "vecino") : "sin confirmar"}</small></>;
 }
 
-export function Avisos({ avisos, ahora, onElegir }: { avisos: Aviso[]; ahora: number; onElegir(clave: string): void }) {
+/** Una lista de avisos. `sinTipo` cuando el título de arriba ya dice de qué son. */
+export function Avisos({ avisos, ahora, sinTipo, onElegir }: { avisos: Aviso[]; ahora: number; sinTipo?: boolean; onElegir(clave: string): void }) {
   return (
-    <ul className="lista">
-      {avisos.map((a) => (
-        <li key={a.clave}>
-          <button onClick={() => onElegir(a.clave)}>
-            <span className={`punto ${a.tipo}`} ><Icono n={TIPOS[a.tipo].icono} /></span>
-            <span>
-              <strong>{titulo(a)}</strong>
-              <small>hace {duracion(ahora - a.reportes[0].creado)} · {respaldo(a)}{leQueda(a, ahora) < DIA && ` · se borra en ${duracion(leQueda(a, ahora))}`}</small>
-            </span>
-          </button>
-        </li>
-      ))}
+    <ul className="renglones">
+      {avisos.map((a) => {
+        const lugar = enEsquina(donde(a));
+        const valor = <Hace aviso={a} ahora={ahora} />;
+        return sinTipo
+          ? <Renglon key={a.clave} titulo={lugar} valor={valor} onClick={() => onElegir(a.clave)} />
+          : <Renglon key={a.clave} icono={TIPOS[a.tipo].icono} clase={a.tipo} titulo={nombreDe(a.tipo)} detalle={lugar} valor={valor} onClick={() => onElegir(a.clave)} />;
+      })}
     </ul>
   );
 }
 
 /** Publicaciones del foro que hablan de un lugar. */
-export function DelForo({ posts, ahora, conLugar }: { posts: EnMapa[]; ahora: number; conLugar?: boolean }) {
+export const DelForo = ({ posts, ahora, conLugar }: { posts: EnMapa[]; ahora: number; conLugar?: boolean }) => (
+  <ul className="renglones">
+    {posts.map((p) => (
+      <Renglon
+        key={p.id} icono={iconoCapa(capaDe(p))} clase={capaDe(p)} titulo={p.titulo} valor={antiguedad(ahora - p.creado)} href={`/foro/${p.id}`}
+        detalle={[p.clase && claseDe(p.tema, p.clase)?.nombre, conLugar && enEsquina(abreviar(p.lugar.nombre)), p.comentarios > 0 && plural(p.comentarios, "respuesta")].filter(Boolean).join(", ") || undefined}
+      />
+    ))}
+  </ul>
+);
+
+const Seccion = ({ titulo, asoma, children }: { titulo: string; asoma?: "todo" | "titulo"; children: ReactNode }) => (
+  <section className="grupo" data-asoma={asoma === "todo" || undefined}><h3 data-asoma={asoma === "titulo" || undefined}>{titulo}</h3>{children}</section>
+);
+
+/** Todo lo que hay ahora, por grupos y con lo más nuevo primero. */
+export function Lista({ avisos, foro, filtrada, solo, ahora, cargado, sinRed, onElegir, onReportar }: {
+  avisos: Aviso[]; foro: EnMapa[]; filtrada: boolean;
+  /** Si se eligió un solo problema, no se repite en cada renglón. */
+  solo: boolean;
+  ahora: number; cargado: boolean; sinRed: boolean; onElegir(clave: string): void; onReportar(): void;
+}) {
+  if (!cargado) return sinRed ? <p className="vacio">No pudimos traer los avisos. Aparecen solos cuando vuelva la conexión.</p> : <RenglonesCargando />;
   return (
-    <ul className="lista">
-      {posts.map((p) => (
-        <li key={p.id}>
-          <Link href={`/foro/${p.id}`}>
-            <span className={`punto ${capaDe(p)}`}><Icono n={iconoCapa(capaDe(p))} /></span>
-            <span>
-              <strong>{p.titulo}</strong>
-              <small>{p.clase && `${claseDe(p.tema, p.clase)?.nombre} · `}{conLugar && `${p.lugar.nombre} · `}hace {duracion(ahora - p.creado)} · {p.comentarios ? plural(p.comentarios, "respuesta") : "sin respuestas"}</small>
-            </span>
-          </Link>
-        </li>
+    <>
+      {solo ? avisos.length > 0 && <Avisos avisos={avisos} ahora={ahora} sinTipo onElegir={onElegir} />
+        : LISTA_GRUPOS.map((g) => {
+          const suyos = avisos.filter((a) => TIPOS[a.tipo].grupo === g);
+          return suyos.length > 0 && <Seccion key={g} titulo={GRUPOS[g]}><Avisos avisos={suyos} ahora={ahora} onElegir={onElegir} /></Seccion>;
+        })}
+      {foro.length > 0 && <Seccion titulo="Del foro"><DelForo posts={foro.slice(0, 10)} ahora={ahora} conLugar /></Seccion>}
+      {!avisos.length && !foro.length && <p className="vacio">{filtrada ? "Nadie avisó nada de esto por ahora." : "Nadie avisó de nada por ahora."}</p>}
+      <button className="btn btn-borde solo-movil" onClick={onReportar}>Avisar algo</button>
+    </>
+  );
+}
+
+/** `chicos`: los doce a la vista en media pantalla, con el nombre corto de las solapas. */
+function Tipos({ chicos, onElegir }: { chicos?: boolean; onElegir(t: TipoReporte): void }) {
+  return (
+    <ul className={`tipos ${chicos ? "chicos" : ""}`}>
+      {LISTA_TIPOS.map((t) => (
+        <li key={t}><button type="button" onClick={() => onElegir(t)}><span><Icono n={TIPOS[t].icono} /></span>{chicos || TIPOS[t].nombre.length > 14 ? TIPOS[t].corto : TIPOS[t].nombre}</button></li>
       ))}
     </ul>
   );
 }
 
-export function Lista({ avisos, foro, filtro, ahora, cargado, onElegir, onReportar, onQuitarFiltro, onCerrar }: {
-  avisos: Aviso[]; foro: EnMapa[]; filtro: string; ahora: number; cargado: boolean;
-  onElegir(clave: string): void; onReportar(): void; onQuitarFiltro(): void; onCerrar?(): void;
-}) {
-  return (
-    <>
-      {onCerrar ? <Titulo onCerrar={onCerrar}>Qué pasa ahora</Titulo> : <h2>Qué pasa ahora</h2>}
-      {filtro && <p className="nota">Solo: {filtro}. <button className="enlace" onClick={onQuitarFiltro}>Ver todo</button></p>}
-      {avisos.length ? (
-        <Avisos avisos={avisos} ahora={ahora} onElegir={onElegir} />
-      ) : filtro ? (
-        cargado && !foro.length && <p className="vacio">No hay nada de eso por ahora.</p>
-      ) : (
-        cargado && <p className="vacio">Nadie avisó de nada por ahora. Si ves algo, tocá la calle en el mapa.</p>
-      )}
-      {foro.length > 0 && (
-        <section>
-          <h3>En el foro, con lugar en el mapa</h3>
-          <DelForo posts={foro.slice(0, 10)} ahora={ahora} conLugar />
-        </section>
-      )}
-      <button className="btn btn-principal" disabled={!cargado} onClick={onReportar}>Avisar algo</button>
-      <Link className="btn btn-borde btn-icono" href="/noticias"><Icono n="noticias" /> Noticias de Iguazú</Link>
-      <Link className="btn btn-borde btn-icono" href="/reclamar"><Icono n="escribir" /> Hacer un reclamo</Link>
-      <Link className="btn btn-borde btn-icono" href="/metricas"><Icono n="metricas" /> Ver las métricas</Link>
-    </>
-  );
-}
+const EMERGENCIA = [["911", "Policía"], ["107", "Ambulancia"], ["100", "Bomberos"]];
 
-function Tipos({ onElegir }: { onElegir(t: TipoReporte): void }) {
-  return LISTA_GRUPOS.map((g) => (
-    <section key={g} className="grupo">
-      <h3>{GRUPOS[g]}</h3>
-      <div className="tipos">
-        {LISTA_TIPOS.filter((t) => TIPOS[t].grupo === g).map((t) => (
-          <button key={t} className="tipo" onClick={() => onElegir(t)}>
-            <span className={`punto ${t}`} ><Icono n={TIPOS[t].icono} /></span>
-            {TIPOS[t].nombre}
-          </button>
-        ))}
-      </div>
-    </section>
-  ));
-}
+export const ElegirTipo = ({ onElegir, onCerrar }: { onElegir(t: TipoReporte): void; onCerrar(): void }) => (
+  <>
+    <Titulo onVolver={onCerrar}>¿Qué está pasando?</Titulo>
+    <Tipos onElegir={onElegir} />
+    <p className="nota al-pie">Esta app no avisa a emergencias. Llamá vos: {EMERGENCIA.map(([n, a], i) => <span key={n}>{i > 0 && ", "}<a href={`tel:${n}`}><b>{n}</b></a> {a.toLowerCase()}</span>)}.</p>
+  </>
+);
 
-export function ElegirTipo({ onElegir, onCerrar }: { onElegir(t: TipoReporte): void; onCerrar(): void }) {
-  return (
-    <>
-      <p className="paso">Paso 1 de 2</p>
-      <Titulo onCerrar={onCerrar}>¿Qué está pasando?</Titulo>
-      <Tipos onElegir={onElegir} />
-    </>
-  );
+/** A quién llamar, según lo que pasa. Acá nadie recibe estos avisos. */
+function Emergencia({ tipo }: { tipo: TipoReporte }) {
+  const [texto, ...numeros] =
+    tipo === "accidente" ? ["Esta app no avisa a emergencias. Si hay heridos, llamá.", "107", "911"]
+    : tipo === "arbol" ? ["Si hay un cable caído no te acerques, y llamá a los bomberos.", "100"]
+    : tipo === "inundacion" ? ["Esta app no avisa a emergencias. Si hay gente en peligro, llamá.", "100"]
+    : [];
+  return texto ? <div className="emergencia" data-asoma><p>{texto}</p>{numeros.map((n) => <a key={n} href={`tel:${n}`}><Icono n="telefono" /> {n}</a>)}</div> : null;
 }
 
 /** Tocaron una calle en el mapa. */
@@ -131,26 +126,22 @@ export function Lugar({ nombre, barrio, cerca, posts, escribir, corregir, ahora,
   corregir: string;
   onAviso(clave: string): void; onElegir(t: TipoReporte): void; onBarrio(): void; onCerrar(): void;
 }) {
+  // La calle va de título y la cuadra abajo: todo junto no entra
+  const [calle, ...cuadra] = abreviar(mayuscula(nombre ?? barrio ?? "Este lugar")).split(/, (?=entre |cerca de )/);
   return (
     <>
-      <Titulo onCerrar={onCerrar}>{mayuscula(nombre ?? barrio ?? "Este lugar")}</Titulo>
-      {barrio && <p className="nota"><button className="enlace" onClick={onBarrio}>{barrio}</button></p>}
-      {cerca.length > 0 && (
-        <section>
-          <h3>Ya avisaron acá</h3>
-          <Avisos avisos={cerca} ahora={ahora} onElegir={onAviso} />
-        </section>
-      )}
-      {posts.length > 0 && (
-        <section>
-          <h3>En el foro, sobre {nombre ? "esta calle" : "este lugar"}</h3>
-          <DelForo posts={posts.slice(0, 5)} ahora={ahora} />
-        </section>
-      )}
-      <Link className="btn btn-borde btn-icono" href={escribir}><Icono n="escribir" /> Escribir en el foro sobre {nombre ? "esta calle" : "este lugar"}</Link>
-      <h3>¿Hay un problema? Avisá qué pasa</h3>
-      <Tipos onElegir={onElegir} />
-      <p className="nota">¿La calle tiene otro nombre o falta en el mapa? <Link href={corregir}>Avisanos</Link>.</p>
+      <Titulo onVolver={onCerrar}>{calle}</Titulo>
+      <div className="datos">
+        {cuadra.length > 0 && <p className="lugar">{mayuscula(cuadra[0])}</p>}
+        {barrio && <p><button className="enlace" onClick={onBarrio}>{nombre ? barrio : "Ver el barrio"}</button></p>}
+      </div>
+      {cerca.length > 0 && <Seccion titulo="Ya avisaron acá"><Avisos avisos={cerca} ahora={ahora} onElegir={onAviso} /></Seccion>}
+      <Seccion titulo={cerca.length ? "¿Pasa otra cosa?" : "¿Qué está pasando acá?"} asoma="todo"><Tipos chicos onElegir={onElegir} /></Seccion>
+      <Seccion titulo={posts.length ? `En el foro, sobre ${nombre ? "esta calle" : "este lugar"}` : "En el foro"}>
+        {posts.length > 0 && <DelForo posts={posts.slice(0, 5)} ahora={ahora} />}
+        <ul className="renglones suelto"><Renglon titulo={`Preguntar o contar algo de ${nombre ? "esta calle" : "este lugar"}`} href={escribir} /></ul>
+      </Seccion>
+      <p className="nota">¿La calle tiene otro nombre o falta en el mapa? <Link href={corregir}>Avisanos</Link></p>
     </>
   );
 }
@@ -162,55 +153,68 @@ export function Calle({ nombre, esquinas, cerca, posts, ahora, onAviso, onEsquin
 }) {
   return (
     <>
-      <Titulo onCerrar={onCerrar}>{nombre}</Titulo>
-      <p className="nota">Para avisar o escribir algo, tocá la cuadra en el mapa{esquinas.length > 0 && " o elegí una esquina"}.</p>
-      {cerca.length > 0 && (
-        <section>
-          <h3>Ya avisaron en esta calle</h3>
-          <Avisos avisos={cerca} ahora={ahora} onElegir={onAviso} />
-        </section>
-      )}
-      {posts.length > 0 && (
-        <section>
-          <h3>En el foro, sobre esta calle</h3>
-          <DelForo posts={posts.slice(0, 5)} ahora={ahora} />
-        </section>
-      )}
+      <Titulo onVolver={onCerrar}>{abreviar(nombre)}</Titulo>
+      <p className="bajada">Tocá la cuadra en el mapa{esquinas.length > 0 && " o elegí una esquina"}.</p>
+      {cerca.length > 0 && <Seccion titulo="Ya avisaron en esta calle"><Avisos avisos={cerca} ahora={ahora} onElegir={onAviso} /></Seccion>}
+      {posts.length > 0 && <Seccion titulo="En el foro, sobre esta calle"><DelForo posts={posts.slice(0, 5)} ahora={ahora} /></Seccion>}
       {esquinas.length > 0 && (
-        <section className="grupo">
-          <h3>Esquina con</h3>
-          <div className="esquinas">
-            {esquinas.map((e) => <button key={`${e.con}${e.punto.lat}`} className="chip" onClick={() => onEsquina(e.punto)}>{e.con}</button>)}
-          </div>
-        </section>
+        <Seccion titulo="Esquina con" asoma="titulo">
+          <ul className="indice">
+            {esquinas.map((e) => <li key={`${e.con}${e.punto.lat}`}><button type="button" onClick={() => onEsquina(e.punto)}>{abreviar(e.con)}</button></li>)}
+          </ul>
+        </Seccion>
       )}
     </>
   );
 }
 
-export function Marcar({ tipo, donde, adentro, revisar, ocupado, onUbicarme, onConfirmar, onCerrar }: {
-  tipo: TipoReporte; donde: string | null; adentro: boolean; revisar: boolean; ocupado: boolean;
+export function Marcar({ tipo, lugar, adentro, ocupado, onUbicarme, onConfirmar, onCerrar }: {
+  tipo: TipoReporte; lugar: string | null; adentro: boolean; ocupado: boolean;
   onUbicarme(): void; onConfirmar(): void; onCerrar(): void;
 }) {
-  const t = TIPOS[tipo];
+  const { nombre, porBarrio } = TIPOS[tipo];
   return (
     <>
-      <p className="paso">{revisar ? "Revisá el lugar" : "Paso 2 de 2: ¿dónde?"}</p>
-      <Titulo onCerrar={onCerrar}><Icono n={t.icono} /> {t.nombre}</Titulo>
-      <p className="donde" aria-live="polite">{adentro ? (donde ?? "Lugar sin nombre en el mapa") : "Ese punto queda fuera de Puerto Iguazú"}</p>
-      <p className="nota">¿No es ahí? Tocá {t.porBarrio ? "tu cuadra" : "la calle"} o mové el mapa.</p>
-      {tipo === "accidente" && <p className="nota">Solo se muestra que hay tránsito lento. Si hay heridos, llamá al <a href="tel:911">911</a> o al <a href="tel:107">107</a>.</p>}
+      <Titulo onVolver={onCerrar}>¿Dónde es?</Titulo>
+      <p className="bajada">{nombre}. Mové el mapa hasta {porBarrio ? "tu cuadra" : "el lugar"}{porBarrio && ", se avisa por barrio"}.</p>
+      <p className={`punto-elegido ${adentro ? "" : "afuera"}`} aria-live="polite"><Icono n="lugar" /> {adentro ? abreviar(mayuscula(lugar ?? "lugar sin nombre en el mapa")) : "Queda fuera de Puerto Iguazú"}</p>
       {tipo === "control" && <p className="nota">Avisá solo dónde está. Si vas manejando, pedíselo a quien te acompaña.</p>}
-      {tipo === "arbol" && <p className="nota">Si hay un cable caído, no te acerques y llamá al <a href="tel:100">100</a>.</p>}
-      <div className="botones">
-        <button className="btn btn-principal" disabled={ocupado || !adentro} onClick={onConfirmar}>Avisar</button>
-        <button className="btn btn-borde" onClick={onUbicarme}>Estoy ahí</button>
+      {tipo === "accidente" && <p className="nota">Solo se muestra que hay tránsito lento.</p>}
+      <Emergencia tipo={tipo} />
+      <div className="acciones">
+        <button className="btn btn-principal" disabled={ocupado || !adentro} onClick={onConfirmar}>{ocupado ? "Publicando…" : "Publicar"}</button>
+        <button className="btn btn-texto" onClick={onUbicarme}>Estoy ahí, usar mi ubicación</button>
       </div>
     </>
   );
 }
 
-/** Para reclamar uno mismo ante quien le corresponde, sin salir de la página. */
+const TERMINO = {
+  nuevo: { titulo: "Ya está en el mapa", texto: "Los vecinos van a confirmar si sigue." },
+  sumado: { titulo: "Ya lo habían avisado", texto: "Sumamos tu confirmación." },
+  repetido: { titulo: "Ese ya lo avisaste", texto: "Sigue en el mapa." },
+};
+export type Termino = keyof typeof TERMINO;
+
+/** Recién avisado: que se vea dónde quedó. */
+export function Listo({ que, aviso, onOtra, onCompartir, onCerrar }: { que: Termino; aviso?: Aviso; onOtra(): void; onCompartir(): void; onCerrar(): void }) {
+  const { titulo, texto } = TERMINO[que];
+  return (
+    <>
+      <Titulo onVolver={onCerrar}>{titulo}</Titulo>
+      <p className="bajada">{aviso && `${nombreDe(aviso.tipo)} en ${donde(aviso)}. `}{texto}</p>
+      <div className="acciones">
+        <button className="btn btn-principal" onClick={onCerrar}>Volver al mapa</button>
+        <div className="botones">
+          <button className="btn btn-texto" onClick={onOtra}>Avisar otra cosa</button>
+          {aviso && <button className="btn btn-texto" onClick={onCompartir}>Compartir</button>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Para reclamar uno mismo ante quien le corresponde. */
 function Reclamar({ aviso }: { aviso: Aviso }) {
   const id = entidadDe(aviso.tipo);
   if (!id) return null;
@@ -219,14 +223,13 @@ function Reclamar({ aviso }: { aviso: Aviso }) {
   // En un corte va el barrio y no el punto, que puede ser la casa de otra persona
   const lugar: Record<string, string> = !TIPOS[aviso.tipo].porBarrio ? { en: `${lat},${lng}` } : barrio ? { barrio } : {};
   return (
-    <section className="grupo">
-      <h3>Le corresponde {e.a}</h3>
-      <Link className="btn btn-borde btn-icono" href={`/reclamar?${new URLSearchParams({ asunto: aviso.tipo, ...lugar })}`}><Icono n="escribir" /> Hacer el reclamo</Link>
-      <div className="botones">
-        {e.telefono && <a className="btn btn-borde btn-icono" href={`tel:${e.telefono.marcar}`}>{e.telefono.ver}</a>}
-        <a className="btn btn-borde btn-icono" href={e.web.url} target="_blank" rel="noreferrer">Su página</a>
-      </div>
-    </section>
+    <Seccion titulo={`Le corresponde ${e.a}`}>
+      <ul className="renglones">
+        <Renglon titulo="Hacer el reclamo" href={`/reclamar?${new URLSearchParams({ asunto: aviso.tipo, ...lugar })}`} />
+        {e.telefono && <Renglon titulo="Llamar" valor={e.telefono.ver} href={`tel:${e.telefono.marcar}`} />}
+        <Renglon titulo={e.web.texto} href={e.web.url} />
+      </ul>
+    </Seccion>
   );
 }
 
@@ -236,32 +239,43 @@ export function Detalle({ aviso, ahora, propio, voto, ocupado, onVotar, onTambie
 }) {
   const r = aviso.reportes[0];
   const barrio = barrioPorId(r.barrio)?.nombre;
-  const { porBarrio, tope } = TIPOS[aviso.tipo];
+  const { nombre, porBarrio, tope: maximo } = TIPOS[aviso.tipo];
   const solo = !aviso.zona;
+  const falta = duracion(leQueda(aviso, ahora));
+  // El botón que tocaron queda apagado y perdería el foco: pasa a la pregunta, que ya dice lo que respondieron
+  const pregunta = useRef<HTMLHeadingElement>(null);
+  const antes = useRef(voto);
+  useEffect(() => {
+    if (antes.current !== voto) pregunta.current?.focus({ preventScroll: true });
+    antes.current = voto;
+  }, [voto]);
   return (
     <>
-      <Titulo onCerrar={onCerrar}><Icono n={TIPOS[aviso.tipo].icono} /> {titulo(aviso)}</Titulo>
-      <p>{respaldo(aviso)}. {solo ? "Reportado" : "El último, reportado"} hace {duracion(ahora - r.creado)}{!porBarrio && r.lugar && barrio ? `, en ${barrio}` : ""}.</p>
-      {aviso.tipo === "control" && <p>Andá despacio y tené a mano la licencia, la cédula y el seguro. Si tomaste, no manejes.</p>}
-      {propio && solo ? (
-        <button className="btn btn-borde" disabled={ocupado} onClick={() => onVotar("no")}>Sacar mi reporte</button>
-      ) : (
-        <div className="botones">
-          <button className="btn btn-principal" disabled={ocupado || Boolean(voto)} onClick={() => onVotar("si")}>Sigue así</button>
-          <button className="btn btn-borde" disabled={ocupado || voto === "no"} onClick={() => onVotar("no")}>Ya no está</button>
-        </div>
-      )}
-      {voto && !propio && <p className="nota">Ya avisaste: {voto === "si" ? "sigue así" : "ya no está"}. Gracias.</p>}
-      <p className="nota">
-        {tope && aviso.reportes.every((x) => x.vence >= x.creado + tope)
-          ? `Se borra solo en ${duracion(leQueda(aviso, ahora))}: estos avisos no quedan más de ${duracion(tope)}. Si después sigue, avisalo de nuevo.`
-          : `Si nadie más avisa, se borra solo en ${duracion(leQueda(aviso, ahora))}.`}
-      </p>
-      <div className="enlaces">
-        <button className="enlace" onClick={onCompartir}>Compartir</button>
-        {porBarrio && !propio && <button className="enlace" onClick={onTambien}>A mí también me pasa</button>}
+      <Titulo onVolver={onCerrar} derecha={<button className="btn btn-texto chico" onClick={onCompartir}>Compartir</button>}>{nombre}</Titulo>
+      <div className="datos">
+        <p className="lugar">{donde(aviso)}{!porBarrio && r.lugar && barrio && <small>{barrio}</small>}</p>
+        <p className="nota">{aviso.tipo === "accidente" && "Tránsito lento en la zona. "}{solo ? "Hace" : "El último, hace"} {antiguedad(ahora - r.creado)}. {propio && solo ? "Lo avisaste vos." : `${respaldo(aviso)}.`}</p>
       </div>
+      {propio && solo ? (
+        <button className="btn btn-borde" data-asoma disabled={ocupado} onClick={() => onVotar("no")}>Ya no está, sacarlo</button>
+      ) : (
+        <section className="pregunta" data-asoma>
+          <h3 ref={pregunta} tabIndex={-1}>{voto ? `Avisaste que ${voto === "si" ? "sigue" : "ya no está"}` : porBarrio ? "¿Siguen sin " + (aviso.tipo === "luz" ? "luz?" : "agua?") : "¿Sigue ahí?"}</h3>
+          <div className="botones">
+            <button className="btn btn-borde" disabled={ocupado || Boolean(voto)} aria-pressed={voto === "si"} onClick={() => onVotar("si")}>Sí, sigue</button>
+            <button className="btn btn-borde" disabled={ocupado || voto === "no"} aria-pressed={voto === "no"} onClick={() => onVotar("no")}>{porBarrio ? "Ya volvió" : "Ya no está"}</button>
+          </div>
+          {porBarrio && !propio && <button className="btn btn-texto" onClick={onTambien}>A mí también me pasa</button>}
+        </section>
+      )}
+      <Emergencia tipo={aviso.tipo} />
+      {aviso.tipo === "control" && <p>Andá despacio y tené a mano la licencia, la cédula y el seguro. Si tomaste, no manejes.</p>}
       <Reclamar aviso={aviso} />
+      <p className="nota">
+        {maximo && aviso.reportes.every((x) => x.vence >= x.creado + maximo)
+          ? `Se borra solo en ${falta}: estos avisos no quedan más de ${duracion(maximo)}. Si después sigue, avisalo de nuevo.`
+          : `Si nadie más lo confirma, se borra solo en ${falta}.`}
+      </p>
     </>
   );
 }

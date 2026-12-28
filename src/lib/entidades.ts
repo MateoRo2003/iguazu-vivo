@@ -21,13 +21,13 @@ export const ENTIDADES = {
     tipos: ["luz"],
     whatsapp: "5493764242514",
     telefono: { ver: "0800 888 3672", marcar: "08008883672" },
-    web: { texto: "Formulario de reclamo", url: "https://clientes.energiademisiones.com.ar/clientes/reclamos/asistencia-tecnica/generar-reclamo" },
+    web: { texto: "Formulario de Energía de Misiones", url: "https://clientes.energiademisiones.com.ar/clientes/reclamos/asistencia-tecnica/generar-reclamo" },
   },
   imas: {
     nombre: "IMAS",
     a: "al IMAS",
     tipos: ["agua"],
-    web: { texto: "Formulario de reclamo", url: "https://imas.misiones.gob.ar/reclamos/" },
+    web: { texto: "Formulario del IMAS", url: "https://imas.misiones.gob.ar/reclamos/" },
   },
   municipalidad: {
     nombre: "Municipalidad",

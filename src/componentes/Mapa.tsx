@@ -3,26 +3,28 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import trazadas from "@/datos/calles-trazadas.json";
 import zona from "@/datos/zona-iguazu.json";
 import type { Punto } from "@/lib/geo";
 import { BARRIOS, barrioPorId, centroDeBarrio, colorear, conBarrio, hectareas } from "@/lib/barrios";
-import { agrupar } from "@/lib/cumulos";
 import { CLAVE_TRANSITO } from "@/lib/extras";
 import { tramo } from "@/lib/fila";
 import { capaDe } from "@/lib/filtros";
 import { colorDe } from "@/lib/puente";
-import { svg, type NombreIcono } from "@/lib/iconos";
+import { svg } from "@/lib/iconos";
 import { GRUPOS_LUGAR, type LugarUtil } from "@/lib/lugares";
+import { acomodar, ICONO, PUNTO, type Marca } from "@/lib/marcas";
 import { porIrse, titulo, type Aviso } from "@/lib/reportes";
 import { claseDe, TEMAS, type EnMapa } from "@/lib/temas";
-import { duracion, largo, plural, tiempo } from "@/lib/textos";
-import { PARA_CONFIRMAR, TIPOS, type EstadoSentido, type Sentido } from "@/lib/tipos";
+import { plural } from "@/lib/textos";
+import { HORA, PARA_CONFIRMAR, TIPOS, type EstadoSentido, type Sentido, type TipoReporte } from "@/lib/tipos";
+import { CapaFondo } from "./CapaFondo";
 import { Icono } from "./Icono";
 import type { Posicion } from "./ubicacion";
 
 export const CENTRO: Punto = { lat: -25.606, lng: -54.5712 };
 export const ADUANA: Punto = { lat: -25.60006, lng: -54.56186 };
+/** Su nombre va pegado al control, a la izquierda de la fila que vuelve. */
+const CARTEL = L.latLng(tramo("vuelta", 1)[0]);
 
 export type Linea = [number, number][];
 
@@ -42,11 +44,11 @@ interface Props {
   resaltado: { linea: Linea | Linea[]; barrio?: boolean } | null;
   /** Una calle entera. Al cambiar, el mapa se acomoda para que se vea toda. */
   encuadre: Linea[] | null;
-  /** Ícono de la mira cuando se marca un lugar. */
-  marcando: NombreIcono | null;
+  /** Qué se está marcando: la mira lleva su ícono y su color. */
+  marcando: TipoReporte | null;
   /** "lat,lng,zoom". Al cambiar, el mapa va ahí. */
   destino: string | null;
-  /** Texto corto del cartel de la aduana. */
+  /** Los minutos de cada lado, para el lector de pantalla. */
   puente: string;
   /** Hasta dónde llega la fila, de ida y de vuelta. */
   colas: Record<Sentido, EstadoSentido> | null;
@@ -68,25 +70,51 @@ interface Props {
   onBarrio(id: string): void;
   onSitio(id: string): void;
   onSinTransito(): void;
+  /** La farmacia que atiende ahora: se ve siempre, sin tener que sumar las farmacias al mapa. */
+  turno: LugarUtil | null;
+  /** "Farmacia de turno", o lo que se sepa de ella. */
+  queTurno: string;
+  onTurno(): void;
+  /** Está abierta la pantalla de la farmacia: su marca va más grande. */
+  viendoTurno: boolean;
   children?: React.ReactNode;
 }
 
 const BORDE: Linea = zona.map(([lng, lat]) => [lat, lng]);
-/** Calles que el fondo todavía no dibuja. */
-const TRAZADAS: Linea[] = trazadas.map((c) => Array.from({ length: c.length / 2 }, (_, i) => [c[2 * i], c[2 * i + 1]]));
-const LIMITES = L.latLngBounds(BORDE);
-/** Hasta dónde se puede mover el mapa: suma la avenida Mercosul, por si la fila de vuelta llega hasta ahí, y lugar para leer su dato. */
-const VISTA = L.latLngBounds(BORDE).extend([-25.565, -54.553]);
-const AFUERA: Linea = [[-60, -120], [-60, 0], [20, 0], [20, -120]];
+/** Hasta dónde se puede mover el mapa: la ciudad, y la avenida Mercosul de Foz por si la fila de vuelta llega hasta ahí. */
+const VISTA = L.latLngBounds(BORDE).extend([-25.565, -54.553]).pad(0.03);
+/** Lo que se ve al entrar: el centro, los barrios de alrededor y la Aduana. */
+const CIUDAD = L.latLngBounds([-25.6245, -54.5925], [-25.5872, -54.558]);
+export function verCiudad(m: L.Map, animate = true) {
+  // Si sobra alto se ve más ciudad para el sur: al norte está el río y ya es Brasil
+  const zoom = m.getBoundsZoom(CIUDAD), arriba = m.project(CIUDAD.getNorthWest(), zoom).y;
+  const centro = L.point(m.project(CIUDAD.getCenter(), zoom).x, arriba + m.getSize().y / 2);
+  m.setView(m.unproject(centro, zoom), zoom, { animate });
+}
+
+/** Que el mapa no se vaya de Iguazú. Lo más lejos, la ciudad entera; si de ancho o de alto sobra lugar, queda en el medio. */
+function limitar(m: L.Map, vista: L.LatLngBounds) {
+  const z = m.getZoom(), pantalla = m.getSize();
+  const enPixeles = (b: L.LatLngBounds) => L.bounds(m.project(b.getNorthWest(), z), m.project(b.getSouthEast(), z));
+  const ciudad = enPixeles(L.latLngBounds(BORDE)).getSize(), v = enPixeles(vista), t = v.getSize();
+  m.setMinZoom(z + Math.log2(Math.min(pantalla.x / ciudad.x, pantalla.y / ciudad.y) / 1.12));
+  const sobra = L.point(Math.max(0, pantalla.x - t.x), Math.max(0, pantalla.y - t.y)).divideBy(2);
+  m.setMaxBounds(L.latLngBounds(m.unproject(v.min!.subtract(sobra), z), m.unproject(v.max!.add(sobra), z)));
+}
 
 /** Con menos zoom los nombres de los lugares se tapan entre sí. */
 const ZOOM_NOMBRES = 16;
-/** De lejos se ve solo lo urgente. Desde acá, también los baches, la basura y lo del foro. */
+/** Desde acá entran también los íconos de los baches y la basura, y lo del foro. */
 const ZOOM_TODO = 16;
-/** Desde acá cada marca va por su lado. */
-const ZOOM_SUELTAS = 17;
-/** Píxeles entre dos marcas para que no se tapen. */
-const RADIO = 42;
+/** Píxeles entre dos íconos. De lejos quedan pocos y lo demás son puntos; con un filtro, todos los que entren. */
+const aire = (zoom: number, todo: boolean) => (todo || zoom >= ZOOM_TODO ? 2 * ICONO + 2 : zoom >= 15 ? 76 : 104);
+
+/** Cuál se ve primero: lo que corta el paso, lo que más vecinos confirman y lo más nuevo. */
+function peso(a: Aviso, ahora: number): number {
+  const { deCerca, grupo } = TIPOS[a.tipo];
+  const confirman = Math.max(...a.reportes.map((r) => r.confirmaciones)) + a.reportes.length;
+  return (deCerca ? 0 : 100) + (a.tipo === "accidente" ? 60 : 0) + (a.zona ? 40 : grupo === "transito" ? 15 : 0) + Math.min(confirman, 10) * 3 - Math.min((ahora - a.reportes[0].creado) / HORA, 12);
+}
 
 const centroDe = (a: Aviso): L.LatLngTuple => [
   a.reportes.reduce((s, r) => s + r.lat, 0) / a.reportes.length,
@@ -97,6 +125,8 @@ const centroDe = (a: Aviso): L.LatLngTuple => [
 const tolerancia = (m: L.Map, e: L.LeafletMouseEvent) =>
   Math.max(25, e.latlng.distanceTo(m.containerPointToLatLng(e.containerPoint.add([26, 0]))));
 
+type Poner = (p: { icono: boolean; en: L.LatLng }) => L.Marker;
+
 function alActivar(m: L.Marker, nombre: string, hacer: () => void) {
   m.on("click", hacer).on("keydown", (e) => {
     if (["Enter", " "].includes(e.originalEvent.key)) hacer();
@@ -105,60 +135,37 @@ function alActivar(m: L.Marker, nombre: string, hacer: () => void) {
   return m;
 }
 
-/** Lo que se lee al tocar la línea de la fila. */
-function datoDeFila(s: Sentido, e: EstadoSentido, ahora: number, onVerMas: () => void) {
-  const { cola } = e;
-  const t = tiempo(e, ahora);
-  const caja = L.DomUtil.create("div", `dato-fila ${colorDe(e)}`);
-  const linea = (tag: string, texto: string) => void (L.DomUtil.create(tag, "", caja).textContent = texto);
-  linea("h3", s === "ida" ? "Fila a Foz" : "Fila a Argentina");
-  linea("strong", t ? `${t} min` : "Sin tiempo todavía");
-  linea("p", `${cola!.marcada ? "Llega a" : "Llegaría a"} ${largo(cola!.metros)} de la Aduana`);
-  if (!e.confirmado) linea("p", "Sin confirmar: lo dice una sola persona");
-  if (e.enFila) linea("p", `${plural(e.enFila, "persona")} en la fila`);
-  if (e.ultimo) linea("p", `Último cruce hace ${duracion(ahora - e.ultimo.cuando)}`);
-  const b = L.DomUtil.create("button", "enlace", caja);
-  b.textContent = "Ver más del puente";
-  b.onclick = onVerMas;
-  return caja;
-}
-
 export default function Mapa(p: Props) {
-  const { mapaRef, avisos, foro, todo, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente, colas, ahora, yo, verBarrios, verTransito, sitios, sitio } = p;
+  const { mapaRef, avisos, foro, todo, barrio, trazos, elegido, resaltado, marcando, destino, encuadre, puente, colas, ahora, yo, verBarrios, verTransito, sitios, sitio, turno, queTurno, viendoTurno } = p;
   const caja = useRef<HTMLDivElement>(null);
-  const capas = useRef<Record<"barrios" | "sitios" | "barrio" | "cola" | "marcas" | "resaltado" | "aduana" | "yo", L.LayerGroup> | null>(null);
+  const fondo = useRef<CapaFondo>(null);
+  const capas = useRef<Record<"barrios" | "turno" | "barrio" | "cola" | "marcas" | "resaltado" | "aduana" | "yo", L.LayerGroup> | null>(null);
+  const nombres = useRef<L.Marker[]>([]);
+  const vista = useRef(VISTA);
   const [zoom, setZoom] = useState(14);
+  // Al marcar, la cuadra cambia con cada movimiento: los nombres no se corren atrás de ella
+  const senalado = marcando ? null : resaltado;
   const props = useRef(p);
   useEffect(() => void (props.current = p));
 
   useEffect(() => {
+    // Con zoomSnap en 0 el mapa queda justo donde se lo suelta: el fondo se dibuja con cualquier zoom
     const m = L.map(caja.current!, {
-      center: CENTRO, zoom: 14, minZoom: 12, zoomControl: false,
-      maxBounds: VISTA.pad(0.03), maxBoundsViscosity: 1,
+      center: CENTRO, zoom: 14, minZoom: 11, maxZoom: 18, zoomSnap: 0, wheelPxPerZoomLevel: 100, zoomControl: false, maxBoundsViscosity: 1,
     });
     if (matchMedia("(pointer: fine)").matches)
       L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(m);
-    m.attributionControl.setPrefix(false);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m);
-    // Imitan a las del fondo: el ancho sigue al zoom
-    const [borde, calle] = ["calle-borde", "calle-nueva"].map((className) => L.polyline(TRAZADAS, { className, interactive: false }).addTo(m));
-    const ancho = () => {
-      const w = Math.max(1, 2 ** (m.getZoom() - 14.4));
-      calle.setStyle({ weight: w });
-      borde.setStyle({ weight: w + 1.5 });
-    };
+    m.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>');
+    fondo.current = new CapaFondo().addTo(m);
     const alZoom = () => {
-      ancho();
       setZoom(m.getZoom());
       m.getContainer().classList.toggle("de-cerca", m.getZoom() >= ZOOM_NOMBRES);
     };
+    verCiudad(m, false);
     alZoom();
     m.on("zoomend", alZoom);
-    // Lo que no es Iguazú queda tapado
-    L.polygon([AFUERA, BORDE], { className: "afuera", interactive: false }).addTo(m);
+    m.on("zoomend resize", () => limitar(m, vista.current));
+    limitar(m, vista.current);
 
     const encima = L.polyline([], { className: "encima", interactive: false }).addTo(m);
     m.on("mousemove", (e) => {
@@ -171,9 +178,17 @@ export default function Mapa(p: Props) {
     m.on("moveend", () => props.current.onMover(m.getCenter()));
 
     const capa = () => L.layerGroup().addTo(m);
-    capas.current = { barrios: capa(), sitios: capa(), barrio: capa(), cola: capa(), yo: capa(), resaltado: capa(), marcas: capa(), aduana: capa() };
+    capas.current = { barrios: capa(), barrio: capa(), resaltado: capa(), cola: capa(), aduana: capa(), turno: capa(), marcas: capa(), yo: capa() };
     mapaRef.current = m;
-    const ro = new ResizeObserver(() => m.invalidateSize({ animate: false }));
+    // Hasta que alguien lo mueva, la ciudad entra justa aunque el panel de abajo crezca
+    let entrada = { centro: m.getCenter(), zoom: m.getZoom() };
+    const ro = new ResizeObserver(() => {
+      const quieto = m.getZoom() === entrada.zoom && m.getCenter().equals(entrada.centro);
+      m.invalidateSize({ animate: false });
+      if (!quieto) return;
+      verCiudad(m, false);
+      entrada = { centro: m.getCenter(), zoom: m.getZoom() };
+    });
     ro.observe(caja.current!);
     return () => {
       ro.disconnect();
@@ -185,9 +200,9 @@ export default function Mapa(p: Props) {
   useEffect(() => {
     const c = capas.current!.aduana.clearLayers();
     alActivar(
-      L.marker(ADUANA, {
-        icon: L.divIcon({ className: "aduana", html: `<div>${svg("aduana")}<b>Aduana</b></div>`, iconSize: [0, 0] }),
-        zIndexOffset: 1000,
+      L.marker(CARTEL, {
+        icon: L.divIcon({ className: "aduana", html: "Aduana", iconSize: [74, 44], iconAnchor: [86, 22] }),
+        zIndexOffset: -100,
       }),
       `Aduana y puente a Foz. ${puente}`,
       () => props.current.onAduana(),
@@ -201,38 +216,19 @@ export default function Mapa(p: Props) {
       const { cola } = colas[s];
       if (!cola) continue;
       const linea = tramo(s, cola.metros);
-      const color = colorDe(colas[s]);
-      for (const className of ["cola-borde", `cola ${color}`]) L.polyline(linea, { className, interactive: false }).addTo(c);
-      const mostrar = (donde: L.LatLngExpression) => {
-        const m = mapaRef.current!;
-        // Que no quede tapado por el buscador, que en el teléfono ocupa todo el ancho
-        const arriba = m.getContainer().parentElement!.querySelector<HTMLElement>(".arriba")?.offsetHeight ?? 0;
-        L.popup({ className: "globo-fila", minWidth: 190, maxWidth: 240, autoPanPaddingTopLeft: [12, arriba + 12], autoPanPaddingBottomRight: [12, 24] })
-          .setLatLng(donde)
-          .setContent(datoDeFila(s, colas[s], props.current.ahora, () => {
-            m.closePopup();
-            props.current.onAduana();
-          }))
-          .openOn(m);
-      };
+      for (const className of ["cola-borde", `cola ${colorDe(colas[s])}`]) L.polyline(linea, { className, interactive: false }).addTo(c);
       // Más ancha que la que se ve, para acertarle con el dedo. Al marcar un aviso, el toque sigue de largo hasta el mapa
       L.polyline(linea, { className: "cola-toque" }).on("click", (e) => {
         if (props.current.marcando) return;
         L.DomEvent.stopPropagation(e);
-        mostrar(e.latlng);
+        props.current.onAduana();
       }).addTo(c);
-      const texto = `${s === "ida" ? "Fila a Foz" : "Fila a Argentina"}`;
-      const cuanto = `${largo(cola.metros)}${cola.marcada ? "" : " aprox."}`;
-      alActivar(
-        L.marker(linea.at(-1)!, {
-          icon: L.divIcon({ className: `cola-fin ${s} ${color}`, html: `<i></i><div><b>${texto}</b><small>${cuanto}</small></div>`, iconSize: [18, 18] }),
-          zIndexOffset: 900,
-        }),
-        `${texto}: llega a ${cuanto} de la Aduana`,
-        () => !props.current.marcando && mostrar(linea.at(-1)!),
-      ).addTo(c);
+      L.marker(linea.at(-1)!, {
+        icon: L.divIcon({ className: "cola-nombre", html: s === "ida" ? "A Foz" : "A Argentina", iconSize: [100, 20], iconAnchor: [-12, 10] }),
+        interactive: false, keyboard: false,
+      }).addTo(c);
     }
-  }, [colas, mapaRef]);
+  }, [colas]);
 
   useEffect(() => {
     const c = capas.current!.yo.clearLayers();
@@ -248,7 +244,7 @@ export default function Mapa(p: Props) {
   useEffect(() => {
     if (!verTransito || !CLAVE_TRANSITO) return;
     const capa = L.tileLayer("https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key={clave}&tileSize=256", {
-      clave: CLAVE_TRANSITO, maxZoom: 19, bounds: LIMITES, className: "capa-transito", attribution: "Tránsito © TomTom",
+      clave: CLAVE_TRANSITO, maxZoom: 19, bounds: VISTA, className: "capa-transito", attribution: "Tránsito © TomTom",
     } as L.TileLayerOptions).addTo(mapaRef.current!);
     let fallo = false;
     capa.on("tileerror", () => {
@@ -264,11 +260,11 @@ export default function Mapa(p: Props) {
 
   useEffect(() => {
     const c = capas.current!.barrios.clearLayers();
+    nombres.current = [];
     if (!verBarrios) return;
-    const m = mapaRef.current!;
     const color = colorear();
     // De mayor a menor: las zonas grandes quedan abajo de los barrios que tienen adentro
-    const nombres = [...BARRIOS].sort((a, b) => hectareas(b) - hectareas(a)).map((b) => {
+    nombres.current = [...BARRIOS].sort((a, b) => hectareas(b) - hectareas(a)).map((b) => {
       // Sin clic propio: así se pueden seguir tocando las calles
       L.polygon(b.borde.map(([lng, lat]) => [lat, lng]), { className: `barrio-capa b${color.get(b.id)}`, interactive: false }).addTo(c);
       return alActivar(
@@ -277,35 +273,21 @@ export default function Mapa(p: Props) {
         () => props.current.onBarrio(b.id),
       ).addTo(c);
     });
-    // Los nombres que se pisan se esconden, y aparecen al acercar el mapa
-    const acomodar = () => {
-      const puestos: number[][] = [];
-      for (const n of nombres) {
-        const { x, y } = m.latLngToLayerPoint(n.getLatLng());
-        const el = n.getElement()!;
-        const { offsetWidth: w, offsetHeight: h } = el.firstElementChild as HTMLElement;
-        const libre = puestos.every(([px, py, pw, ph]) => Math.abs(px - x) > (pw + w) / 2 || Math.abs(py - y) > (ph + h) / 2);
-        el.style.visibility = libre ? "" : "hidden";
-        if (libre) puestos.push([x, y, w, h]);
-      }
-    };
-    acomodar();
-    m.on("zoomend", acomodar);
-    return () => void m.off("zoomend", acomodar);
-  }, [mapaRef, verBarrios]);
+  }, [verBarrios]);
 
   useEffect(() => {
-    const c = capas.current!.sitios.clearLayers();
-    for (const l of sitios)
-      alActivar(
-        L.marker(l, {
-          icon: L.divIcon({ className: `sitio ${l.grupo} ${l.id === sitio ? "elegido" : ""}`, html: `${svg(GRUPOS_LUGAR[l.grupo].icono)}${l.nombre === l.que ? "" : `<b>${l.nombre}</b>`}`, iconSize: [28, 28] }),
-          title: l.nombre, zIndexOffset: l.id === sitio ? 600 : -300,
-        }),
-        l.nombre,
-        () => props.current.onSitio(l.id),
-      ).addTo(c);
-  }, [sitios, sitio]);
+    const c = capas.current!.turno.clearLayers();
+    if (!turno) return;
+    const lado = viendoTurno ? 46 : 30;
+    alActivar(
+      L.marker(turno, {
+        icon: L.divIcon({ className: `sitio de-turno ${viendoTurno ? "elegido" : ""}`, html: `${svg("farmacia")}<b>${turno.nombre}</b>`, iconSize: [lado, lado] }),
+        title: `${queTurno}: ${turno.nombre}`, zIndexOffset: viendoTurno ? 1500 : 400,
+      }),
+      `${queTurno}: ${turno.nombre}`,
+      () => props.current.onTurno(),
+    ).addTo(c);
+  }, [turno, queTurno, viendoTurno]);
 
   useEffect(() => {
     const c = capas.current!.barrio.clearLayers();
@@ -315,40 +297,67 @@ export default function Mapa(p: Props) {
   }, [mapaRef, barrio]);
 
   useEffect(() => {
+    // Las marcas se vuelven a poner cada tanto: si una tenía el foco del teclado, no lo pierde
+    const conFoco = caja.current!.contains(document.activeElement) && document.activeElement!.getAttribute("aria-label");
     const c = capas.current!.marcas.clearLayers();
     const m = mapaRef.current!;
     const deCerca = todo || zoom >= ZOOM_TODO;
-    interface Marca { donde: L.LatLng; x: number; y: number; grupo: string; poner(): void }
-    const marcas: Marca[] = [];
-    const sumar = (en: L.LatLngExpression, grupo: string, poner: () => void) => {
+    // Con algo elegido, lo demás queda en puntos: se ve grande solo lo que se está mirando
+    const hayElegido = Boolean(elegido || sitio || viendoTurno);
+    const pintadas: Linea[] = [];
+    const marcas: (Marca & { donde: L.LatLng; poner: Poner })[] = [];
+    const sumar = (en: L.LatLngExpression, resto: Pick<Marca, "peso" | "icono" | "r"> & { poner: Poner }) => {
       const donde = L.latLng(en);
       const { x, y } = m.project(donde, zoom);
-      marcas.push({ donde, x, y, grupo, poner });
+      marcas.push({ donde, x, y, ...resto });
     };
 
     for (const a of avisos) {
       const { icono, deCerca: menor } = TIPOS[a.tipo];
       const esElegido = a.clave === elegido;
-      if (menor && !deCerca && !esElegido) continue;
       const barrio = barrioPorId(a.zona);
-      // Sin clic propio: así se puede seguir tocando las calles de un barrio pintado
-      if (barrio) L.polygon(barrio.borde.map(([lng, lat]) => [lat, lng]), { className: `zona ${a.tipo}`, interactive: false }).addTo(c);
-      const apagado = porIrse(a, ahora) ? "por-irse" : "";
-      const firme = a.zona || a.reportes[0].confirmaciones >= PARA_CONFIRMAR ? "firme" : "";
-      const poner = () => {
-        if (trazos[a.clave]) L.polyline(trazos[a.clave], { className: `trazo ${a.tipo} ${apagado}`, interactive: false }).addTo(c);
-        alActivar(
-          L.marker(centroDe(a), {
-            icon: L.divIcon({ className: `pin ${a.tipo} ${firme} ${apagado} ${esElegido ? "elegido" : ""}`, html: svg(icono), iconSize: [36, 36] }),
-            zIndexOffset: a.zona || esElegido ? 500 : 0,
+      // El barrio entero y la cuadra se pintan si se está mirando ese aviso o ese tema: con todo junto no se entiende nada
+      if (barrio && (todo || esElegido))
+        L.polygon(barrio.borde.map(([lng, lat]) => [lat, lng]), { className: `zona ${a.tipo}`, interactive: false }).addTo(c);
+      const apagado = porIrse(a, ahora) && !esElegido ? "por-irse" : "";
+      const firme = a.zona || a.reportes[0].confirmaciones >= PARA_CONFIRMAR;
+      if (trazos[a.clave] && (deCerca || esElegido)) {
+        L.polyline(trazos[a.clave], { className: `trazo ${a.tipo} ${apagado}`, interactive: false }).addTo(c);
+        pintadas.push(trazos[a.clave]);
+      }
+      const poner: Poner = ({ icono: conIcono, en }) => {
+        const lado = esElegido ? 50 : conIcono ? 2 * ICONO : 28;
+        const clases = [conIcono ? "pin" : "mota", a.tipo, firme ? "" : "dudoso", !conIcono && menor ? "menor" : "", apagado, esElegido ? "elegido" : ""];
+        return alActivar(
+          L.marker(en, {
+            icon: L.divIcon({ className: clases.join(" "), html: conIcono ? svg(icono) : "", iconSize: [lado, lado] }),
+            // Los puntos no se recorren con el teclado: lo mismo está en la lista
+            title: titulo(a), keyboard: conIcono, zIndexOffset: esElegido ? 1500 : conIcono ? 500 : 0,
           }),
           titulo(a),
           () => props.current.onElegir(a.clave),
         ).addTo(c);
       };
-      // El barrio pintado y el que se está mirando no se juntan con nada
-      if (barrio || esElegido) poner();
-      else sumar(centroDe(a), TIPOS[a.tipo].grupo, poner);
+      if (esElegido) poner({ icono: true, en: L.latLng(centroDe(a)) });
+      else sumar(centroDe(a), { peso: peso(a, ahora), icono: !hayElegido && (deCerca || (!menor && Boolean(firme))), poner });
+    }
+
+    for (const l of sitios) {
+      const esElegido = l.id === sitio;
+      const poner: Poner = ({ icono, en }) => alActivar(
+        L.marker(en, {
+          icon: L.divIcon({
+            className: icono ? `sitio ${esElegido ? "elegido" : ""}` : "mota de-lugar",
+            html: icono ? `${svg(GRUPOS_LUGAR[l.grupo].icono)}${l.nombre === l.que ? "" : `<b>${l.nombre}</b>`}` : "",
+            iconSize: esElegido ? [44, 44] : [28, 28],
+          }),
+          title: l.nombre, keyboard: icono, zIndexOffset: esElegido ? 1500 : icono ? 300 : 0,
+        }),
+        l.nombre,
+        () => props.current.onSitio(l.id),
+      ).addTo(c);
+      if (esElegido) poner({ icono: true, en: L.latLng(l) });
+      else sumar(l, { peso: -20, icono: !hayElegido, r: 15, poner });
     }
 
     // Varias publicaciones sobre la misma cuadra: un solo globo
@@ -362,28 +371,84 @@ export default function Mapa(p: Props) {
       // Si son de distintos temas, el globo común del foro
       const capa = xs.every((x) => capaDe(x) === capaDe(xs[0])) ? capaDe(xs[0]) : "foro";
       const clase = claseDe(xs[0].tema, xs[0].clase);
-      sumar(lugar, "foro", () => alActivar(
-        L.marker(lugar, {
-          icon: L.divIcon({ className: `globo ${capa}`, html: svg(capa === "foro" ? "foro" : TEMAS[capa].icono), iconSize: [32, 28], iconAnchor: [16, 36] }),
-        }),
-        `${xs.length > 1 ? plural(xs.length, "publicación", "publicaciones") : `${clase ? `${clase.nombre}: ` : ""}${xs[0].titulo}`}, en ${lugar.nombre}`,
-        () => props.current.onForo(lugar),
-      ).addTo(c));
+      const nombre = `${xs.length > 1 ? plural(xs.length, "publicación", "publicaciones") : `${clase ? `${clase.nombre}: ` : ""}${xs[0].titulo}`}, en ${lugar.nombre}`;
+      sumar(lugar, {
+        peso: -40, icono: !hayElegido,
+        poner: ({ icono, en }) => alActivar(
+          L.marker(en, {
+            icon: L.divIcon({ className: icono ? `globo ${capa}` : `mota menor ${capa}`, html: icono ? svg(capa === "foro" ? "foro" : TEMAS[capa].icono) : "", iconSize: icono ? [34, 30] : [28, 28] }),
+            title: nombre, keyboard: icono,
+          }),
+          nombre,
+          () => props.current.onForo(lugar),
+        ).addTo(c),
+      });
     }
 
-    for (const g of agrupar(marcas, zoom >= ZOOM_SUELTAS ? 0 : RADIO)) {
-      if (g.length === 1) {
-        g[0].poner();
-        continue;
-      }
-      const limites = L.latLngBounds(g.map((x) => x.donde));
-      alActivar(
-        L.marker(limites.getCenter(), { icon: L.divIcon({ className: `monton ${g.every((x) => x.grupo === g[0].grupo) ? `de-${g[0].grupo}` : ""}`, html: String(g.length), iconSize: [38, 38] }) }),
-        `${g.length} avisos juntos. Acercar`,
-        () => !props.current.marcando && m.fitBounds(limites, { padding: [70, 70], maxZoom: ZOOM_SUELTAS }),
-      ).addTo(c);
+    const fijo = (en: L.LatLngExpression, radio: number) => ({ ...m.project(en, zoom), r: radio });
+    /** El lugar elegido, que además lleva el nombre abajo. */
+    const conNombre = (en: L.LatLngExpression) => {
+      const { x, y } = m.project(en, zoom);
+      return [{ x, y, r: 26 }, ...[-42, -14, 14, 42].map((d) => ({ x: x + d, y: y + 40, r: 14 }))];
+    };
+    // El control y la palabra "Aduana", que va a la izquierda
+    const aduana = m.project(CARTEL, zoom);
+    const fijas = [...[0, 24, 44, 66].map((d) => ({ x: aduana.x - d, y: aduana.y, r: 9 })), ...(turno ? (viendoTurno ? conNombre(turno) : [fijo(turno, 18)]) : []), ...sitios.filter((l) => l.id === sitio).flatMap(conNombre), ...avisos.filter((a) => a.clave === elegido).map((a) => fijo(centroDe(a), 27))];
+    const puestas = acomodar(marcas, aire(zoom, todo), fijas).map(({ icono, dx, dy }, i) => {
+      const { x, y, donde, poner } = marcas[i];
+      const marca = poner({ icono, en: dx || dy ? m.unproject([x + dx, y + dy], zoom) : donde });
+      return { marca, x: x + dx, y: y + dy, r: icono ? (marcas[i].r ?? ICONO) : PUNTO };
+    });
+    const tapan = [...puestas.map(({ x, y, r }) => ({ x, y, r })), ...fijas];
+
+    // De cerca, los lugares llevan su nombre abajo. El que se pisaría con otro no se escribe: sale al tocarlo
+    const deLugares = puestas.flatMap(({ marca, x, y, r }) => {
+      const cartel = marca.getElement()!.querySelector("b");
+      if (!cartel?.offsetWidth) return [];
+      const [w, h] = [cartel.offsetWidth / 2, cartel.offsetHeight / 2];
+      return [{ cartel, x, y: y + r + 3 + h, w, h }];
+    });
+    const escritos: typeof deLugares = [];
+    for (const n of deLugares) {
+      const libre = tapan.every((t) => Math.abs(t.x - n.x) > n.w + t.r || Math.abs(t.y - n.y) > n.h + t.r) && escritos.every((q) => Math.abs(q.x - n.x) > q.w + n.w + 4 || Math.abs(q.y - n.y) > q.h + n.h);
+      if (libre) escritos.push(n);
+      else n.cartel.style.visibility = "hidden";
     }
-  }, [mapaRef, avisos, foro, todo, trazos, elegido, ahora, zoom]);
+    for (const { x, y, w, h } of escritos) for (let d = -w + h; d <= w; d += 2 * h) tapan.push({ x: x + Math.min(d, Math.max(w - h, 0)), y, r: h });
+
+    // Los nombres de barrios y calles se corren para no quedar abajo de una marca o de una cuadra pintada
+    if (senalado && !senalado.barrio) pintadas.push(...(Array.isArray(senalado.linea[0][0]) ? (senalado.linea as Linea[]) : [senalado.linea as Linea]));
+    const nombresCola: typeof tapan = [];
+    for (const s of ["ida", "vuelta"] as const) {
+      const cola = colas?.[s].cola;
+      if (!cola) continue;
+      const linea = tramo(s, cola.metros);
+      const { x, y } = m.project(linea.at(-1)!, zoom);
+      pintadas.push(linea);
+      for (const d of [20, 45, 70]) nombresCola.push({ x: x + d, y, r: 9 });
+    }
+    const lineas = pintadas.flatMap((l) => l.slice(1).flatMap((p, i) => {
+      const a = m.project(l[i], zoom), b = m.project(p, zoom);
+      const pasos = Math.ceil(a.distanceTo(b) / 14) || 1;
+      return Array.from({ length: pasos }, (_, j) => ({ x: a.x + ((b.x - a.x) * j) / pasos, y: a.y + ((b.y - a.y) * j) / pasos, r: 3 }));
+    }));
+    fondo.current!.esquivar([...tapan, ...lineas, ...nombresCola].map(({ x, y, r }) => ({ ...m.unproject([x, y], zoom), r })), !verBarrios);
+    const puestos: { x: number; y: number; w: number; h: number }[] = [];
+    for (const n of nombres.current) {
+      const cartel = n.getElement()!.firstElementChild as HTMLElement;
+      const { x, y } = m.project(n.getLatLng(), zoom);
+      const [w, h] = [cartel.offsetWidth / 2, cartel.offsetHeight / 2 - 6];
+      // El que no entra se esconde, y aparece al acercar el mapa
+      const baja = [0, 18, -18, 34, -34].find((d) =>
+        tapan.every((t) => Math.abs(t.x - x) > w + t.r || Math.abs(t.y - y - d) > h + t.r) && puestos.every((q) => Math.abs(q.x - x) > q.w + w || Math.abs(q.y - y - d) > q.h + h));
+      n.getElement()!.style.visibility = baja === undefined ? "hidden" : "";
+      if (baja === undefined) continue;
+      cartel.style.top = `${baja}px`;
+      puestos.push({ x, y: y + baja, w, h });
+    }
+    if (conFoco && document.activeElement === document.body)
+      [...caja.current!.querySelectorAll<HTMLElement>(".leaflet-marker-icon")].find((e) => e.getAttribute("aria-label") === conFoco)?.focus({ preventScroll: true });
+  }, [mapaRef, avisos, foro, todo, trazos, elegido, ahora, zoom, turno, viendoTurno, sitios, sitio, verBarrios, senalado, colas]);
 
   useEffect(() => {
     const c = capas.current!.resaltado.clearLayers();
@@ -396,28 +461,31 @@ export default function Mapa(p: Props) {
   useEffect(() => {
     const m = mapaRef.current!;
     m.options.inertia = !marcando;
-    m.setMaxBounds(VISTA.pad(marcando ? 0.3 : 0.03));
+    vista.current = VISTA.pad(marcando ? 0.3 : 0);
+    limitar(m, vista.current);
   }, [mapaRef, marcando]);
 
   useEffect(() => {
     if (!destino) return;
     const [lat, lng, zoom] = destino.split(",").map(Number);
     const m = mapaRef.current!;
+    m.invalidateSize({ animate: false }); // el panel recién abierto ya le cambió el tamaño
     m.setView([lat, lng], Math.max(zoom, m.getZoom()));
   }, [mapaRef, destino]);
 
   useEffect(() => {
     if (!encuadre) return;
     const m = mapaRef.current!;
-    m.invalidateSize({ animate: false }); // el panel recién abierto ya le cambió el tamaño
+    m.invalidateSize({ animate: false });
     m.fitBounds(L.latLngBounds(encuadre.flat()), { padding: [30, 30], maxZoom: 17 });
   }, [mapaRef, encuadre]);
 
   return (
     <div className={`mapa ${marcando ? "marcando" : ""}`}>
-      <div ref={caja} className="mapa-caja" role="application" aria-label="Mapa de Puerto Iguazú" />
-      {marcando && <div className="mira"><span><Icono n={marcando} /></span></div>}
+      {/* Los botones van antes: con teclado no hay que pasar por todas las marcas para llegar */}
       {p.children}
+      <div ref={caja} className="mapa-caja" role="application" aria-label="Mapa de Puerto Iguazú" />
+      {marcando && <div className={`mira ${marcando}`}><span><Icono n={TIPOS[marcando].icono} /></span></div>}
     </div>
   );
 }

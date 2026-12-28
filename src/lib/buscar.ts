@@ -119,7 +119,7 @@ function nombres(q: string[]): Resultado[] {
     sumar(puntaje(q, PUENTE), () => ({ tipo: "puente", nombre: "Aduana y puente a Foz", detalle: "Ver cuánto se tarda" }));
     // Primero esta: quien escribe "farmacia" suele querer la que atiende ahora
     if (puntaje(q, DE_TURNO) !== null) sumar(-1, () => ({ tipo: "turno", nombre: "Farmacia de turno", detalle: "Cuál atiende ahora" }));
-    for (const { l, e } of SITIOS) sumar(puntaje(q, e), () => ({ tipo: "sitio", nombre: l.nombre, detalle: [l.que, barrioPorId(l.barrio)?.nombre].filter(Boolean).join(" · "), id: l.id }));
+    for (const { l, e } of SITIOS) sumar(puntaje(q, e), () => ({ tipo: "sitio", nombre: l.nombre, detalle: [!l.nombre.startsWith(l.que) && l.que, barrioPorId(l.barrio)?.nombre].filter(Boolean).join(", "), id: l.id }));
     for (const { capa, e } of PROBLEMAS) sumar(puntaje(q, e), () => ({ tipo: "capa", nombre: nombreCapa(capa), detalle: "Ver solo esto en el mapa", capa }));
   }
   return r.sort((a, b) => a.n - b.n || (a.largo === b.largo ? 0 : b.largo - a.largo) || a.r.nombre.localeCompare(b.r.nombre, "es", { numeric: true })).slice(0, 12).map((x) => x.r);

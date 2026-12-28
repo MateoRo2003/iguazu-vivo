@@ -1,51 +1,100 @@
 "use client";
 
 import Link from "next/link";
-import { signIn, signOut } from "next-auth/react";
-import { useState } from "react";
+import { signIn } from "next-auth/react";
+import { useEffect, useState } from "react";
 import { pedir, textoError, useYo } from "@/lib/cliente";
 import { LARGO, type Yo } from "@/lib/temas";
-import { Grupo, Renglon } from "./Menu";
+import { Renglon, RenglonesCargando } from "./Menu";
 
 export const BotonGoogle = ({ destino }: { destino: string }) => (
   <button className="btn btn-principal" onClick={() => signIn("google", { callbackUrl: destino })}>Entrar con Google</button>
 );
 
+/** Después de entrar se vuelve a donde se estaba. */
+export const paraEntrar = (volver: string) => `/entrar?callbackUrl=${encodeURIComponent(volver)}`;
+
 export const PedirEntrar = ({ volver, para }: { volver: string; para: string }) => (
-  <p className="caja">
-    Para leer no hace falta cuenta. Para {para} tenés que entrar con Google. Los demás no ven tu nombre ni tu correo.{" "}
-    <Link href={`/entrar?callbackUrl=${encodeURIComponent(volver)}`}>Entrar</Link>
-  </p>
+  <div className="pedir-entrar">
+    <p>Para leer no hace falta cuenta. Para {para} tenés que entrar con Google. Los demás no ven tu nombre ni tu correo.</p>
+    <Link className="btn btn-principal" href={paraEntrar(volver)}>Entrar</Link>
+  </div>
 );
 
-export function FormApodo({ actual, onListo }: { actual: string | null; onListo(): void }) {
-  const [apodo, setApodo] = useState(actual ?? "");
-  const [error, setError] = useState<string | null>(null);
+/** Mientras no se sabe quién es. Si no hay señal, `useYo` no avisa: a los 8 segundos se ofrece probar de nuevo. */
+export function EsperarCuenta({ n, refrescar }: { n: number; refrescar(): Promise<void> }) {
+  const [vez, setVez] = useState(0);
+  const [tarda, setTarda] = useState(false);
+  useEffect(() => {
+    const reloj = setTimeout(() => setTarda(true), 8000);
+    return () => clearTimeout(reloj);
+  }, [vez]);
+  if (!tarda) return <RenglonesCargando n={n} />;
   return (
-    <div className="campo">
-      <label htmlFor="apodo">Tu apodo</label>
-      <div className="fila-campo">
-        <input id="apodo" value={apodo} minLength={LARGO.apodoMin} maxLength={LARGO.apodoMax} autoComplete="off" onChange={(e) => setApodo(e.target.value)} />
-        <button
-          type="button" className="btn btn-borde" disabled={apodo.trim().length < LARGO.apodoMin || apodo.trim() === actual}
-          onClick={() => pedir("foro", { accion: "apodo", apodo }).then(() => { setError(null); onListo(); }, (e) => setError(textoError(e)))}
-        >Guardar</button>
-      </div>
-      <p className="nota">Es lo que ven los demás. No pongas tu nombre real si no querés que te reconozcan.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+    <div className="fallo">
+      <p role="alert">No pudimos cargar tu cuenta. Fijate si tenés conexión.</p>
+      <button className="btn btn-borde" onClick={() => { setTarda(false); setVez(vez + 1); void refrescar(); }}>Probar de nuevo</button>
     </div>
   );
 }
 
-/** Con qué nombre sale lo que se escribe. */
-export function Firma({ yo, anonimo, onCambio, onApodo }: { yo: Yo; anonimo: boolean; onCambio(a: boolean): void; onApodo(): void }) {
+const SE_PUEDE = /^[\p{L}\p{N}_. -]+$/u;
+
+/** Si no se puede, tira un Error con un texto que se puede mostrar. */
+export async function guardarApodo(escrito: string) {
+  const apodo = escrito.trim();
+  if (apodo.length < LARGO.apodoMin) throw new Error(`El apodo tiene que tener ${LARGO.apodoMin} letras o más.`);
+  if (!SE_PUEDE.test(apodo)) throw new Error("En el apodo van solo letras, números, espacios, puntos y guiones.");
+  await pedir("foro", { accion: "apodo", apodo });
+}
+
+/** Con qué nombre sale lo que se escribe. Si el apodo es nuevo se guarda solo, al mandar. */
+export function useFirma(yo: Yo | null, refrescar: () => Promise<void>) {
+  const [anonimo, setAnonimo] = useState(true);
+  const [apodo, setApodo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const falta = !anonimo && !yo?.apodo;
+
+  /** Hay que llamarla antes de mandar. Falso si no se pudo: el motivo queda al lado del campo. */
+  async function firmar(): Promise<boolean> {
+    if (!falta) return true;
+    try {
+      await guardarApodo(apodo);
+      await refrescar();
+      return true;
+    } catch (e) {
+      setError(textoError(e));
+      document.getElementById("apodo")?.focus();
+      return false;
+    }
+  }
+  return {
+    anonimo, falta, apodo, error, firmar,
+    elegir: (a: boolean) => { setAnonimo(a); setError(null); },
+    escribir: (a: string) => { setApodo(a); setError(null); },
+  };
+}
+
+/** `corta`: en un renglón, para responder. */
+export function Firma({ yo, firma, corta }: { yo: Yo; firma: ReturnType<typeof useFirma>; corta?: boolean }) {
+  const opcion = corta ? undefined : "opcion";
   return (
-    <fieldset className="firma">
-      <legend>¿Cómo querés aparecer?</legend>
-      <label><input type="radio" name="firma" checked={anonimo} onChange={() => onCambio(true)} /> Anónimo</label>
-      <label><input type="radio" name="firma" checked={!anonimo} onChange={() => onCambio(false)} /> {yo.apodo ? `Como ${yo.apodo}` : "Con un apodo"}</label>
-      {!anonimo && !yo.apodo && <FormApodo actual={null} onListo={onApodo} />}
-    </fieldset>
+    <>
+      <fieldset className={corta ? "firma-corta" : undefined}>
+        <legend className={corta ? "oculto" : undefined}>¿Con qué nombre sale?</legend>
+        <div className={corta ? undefined : "opciones"}>
+          <label className={opcion}><input type="radio" name="firma" checked={firma.anonimo} onChange={() => firma.elegir(true)} /> Anónimo</label>
+          <label className={opcion}><input type="radio" name="firma" checked={!firma.anonimo} onChange={() => firma.elegir(false)} /> <span>{yo.apodo ?? "Con un apodo"}</span></label>
+        </div>
+      </fieldset>
+      {firma.falta && (
+        <div className="campo campo-apodo">
+          <label htmlFor="apodo" className={corta ? "oculto" : undefined}>Tu apodo</label>
+          <input id="apodo" placeholder={corta ? "Tu apodo" : undefined} value={firma.apodo} maxLength={LARGO.apodoMax} autoComplete="off" spellCheck={false} aria-invalid={Boolean(firma.error)} aria-describedby="apodo-nota" onChange={(e) => firma.escribir(e.target.value)} />
+          <p id="apodo-nota" className={firma.error ? "error" : "nota"} role={firma.error ? "alert" : undefined}>{firma.error ?? (corta ? "Lo ven los demás. Mejor que no sea tu nombre real." : "Es lo que ven los demás, y te queda para la próxima. No pongas tu nombre real si no querés que te reconozcan.")}</p>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -53,23 +102,10 @@ export function Firma({ yo, anonimo, onCambio, onApodo }: { yo: Yo; anonimo: boo
 export function CuentaEnMenu() {
   const [yo] = useYo();
   return (
-    <Grupo titulo="Tu cuenta del foro">
-      {!yo ? <Renglon icono="persona" titulo="Cargando…" />
-        : yo.entro ? <Renglon icono="persona" titulo={yo.apodo ?? "Elegí tu apodo"} detalle="Cambiar el apodo o salir" href="/mas/cuenta" />
-        : <Renglon icono="persona" titulo="Entrar con Google" detalle="Solo para escribir en el foro" href="/entrar?callbackUrl=%2Fmas" />}
-      {yo?.admin && <Renglon icono="listo" titulo="Administrar" detalle={`${yo.cola} del foro por revisar, ${yo.buzon ?? 0} sugerencias`} href="/moderar" />}
-    </Grupo>
-  );
-}
-
-export function Cuenta() {
-  const [yo, refrescar] = useYo();
-  if (!yo) return <p className="nota">Cargando…</p>;
-  if (!yo.entro) return <PedirEntrar volver="/mas/cuenta" para="escribir en el foro" />;
-  return (
     <>
-      <FormApodo key={yo.apodo} actual={yo.apodo} onListo={refrescar} />
-      <button className="btn btn-borde" onClick={() => signOut({ callbackUrl: "/" })}>Salir de mi cuenta</button>
+      {yo?.admin && <Renglon icono="listo" titulo="Administrar" detalle={`${yo.cola} del foro por revisar, ${yo.buzon ?? 0} sugerencias`} href="/moderar" />}
+      {yo?.entro ? <Renglon icono="persona" titulo={yo.apodo ?? "Elegí tu apodo"} detalle="Tu cuenta del foro" href="/mas/cuenta" />
+        : <Renglon icono="persona" titulo="Entrar con Google" detalle="Solo hace falta para escribir en el foro" href="/entrar?callbackUrl=%2Fmas" />}
     </>
   );
 }

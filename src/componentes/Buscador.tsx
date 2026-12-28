@@ -4,16 +4,24 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { buscar, Resultado } from "@/lib/buscar";
 import { iconoCapa } from "@/lib/filtros";
 import type { NombreIcono } from "@/lib/iconos";
+import { GRUPOS_LUGAR, lugarPorId } from "@/lib/lugares";
 import { Icono } from "./Icono";
+import { Demo } from "./Marca";
+import { Renglon } from "./Menu";
 
-export const ICONOS: Record<Exclude<Resultado["tipo"], "capa">, NombreIcono> = { calle: "calle", esquina: "lugar", barrio: "mapa", sitio: "lugar", puente: "puente", turno: "farmacia" };
+const ICONOS: Record<Exclude<Resultado["tipo"], "capa">, NombreIcono> = { calle: "calle", esquina: "lugar", barrio: "mapa", sitio: "lugar", puente: "puente", turno: "farmacia" };
+
+export const iconoDe = (r: Resultado): NombreIcono =>
+  r.tipo === "capa" ? iconoCapa(r.capa) : r.tipo === "sitio" ? GRUPOS_LUGAR[lugarPorId(r.id)?.grupo ?? "publico"].icono : ICONOS[r.tipo];
 
 /** Campo con resultados mientras se escribe. Lo usan el mapa y el formulario del foro. */
-export function Buscador({ etiqueta, solo, enfocar, children, onElegir }: {
+export function Buscador({ etiqueta, solo, enfocar, antes, children, onElegir }: {
   etiqueta: string;
   /** Qué clase de resultados mostrar. Sin esto, todos. */
   solo?: Resultado["tipo"][];
   enfocar?: boolean;
+  /** Al lado del campo: la flecha para volver, si ocupa toda la pantalla. */
+  antes?: React.ReactNode;
   /** Lo que se ve mientras no se escribió nada. */
   children?: React.ReactNode;
   /** Si devuelve un texto, se sigue buscando con eso. */
@@ -45,7 +53,7 @@ export function Buscador({ etiqueta, solo, enfocar, children, onElegir }: {
     <div className="busqueda">
       <label htmlFor={id} className="oculto">{etiqueta}</label>
       <div className="busqueda-campo">
-        <Icono n="buscar" />
+        {antes ?? <Icono n="buscar" />}
         <input
           ref={campo} id={id} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={80}
           placeholder={etiqueta} value={texto} onChange={(e) => setTexto(e.target.value)}
@@ -55,19 +63,18 @@ export function Buscador({ etiqueta, solo, enfocar, children, onElegir }: {
             if (resultados[0]) elegir(resultados[0]);
           }}
         />
+        {antes && <Demo />}
       </div>
       <p className="oculto" role="status">{pide && motor ? `${resultados.length} resultados` : ""}</p>
       {motor === "falló" && <p className="error">No se pudieron cargar las calles. Revisá la conexión y volvé a entrar.</p>}
       {sinAltura && resultados.length > 0 && <p className="nota">El mapa no tiene numeración. Elegí la calle y después la esquina más cercana.</p>}
       {resultados.length > 0 && (
-        <ul className="lista">
+        <ul className="renglones">
           {resultados.map((r) => (
-            <li key={`${r.tipo}|${r.nombre}|${r.detalle}|${r.tipo === "esquina" ? r.punto.lat : ""}`}>
-              <button type="button" onClick={() => elegir(r)}>
-                <span className="punto neutro"><Icono n={r.tipo === "capa" ? iconoCapa(r.capa) : ICONOS[r.tipo]} /></span>
-                <span><strong>{r.nombre}</strong>{r.detalle && <small>{r.detalle}</small>}</span>
-              </button>
-            </li>
+            <Renglon
+              key={`${r.tipo}|${r.nombre}|${r.detalle}|${r.tipo === "esquina" ? r.punto.lat : ""}`} icono={iconoDe(r)}
+              clase={r.tipo === "turno" ? "de-turno" : ""} titulo={r.nombre} detalle={r.detalle} valor="" onClick={() => elegir(r)}
+            />
           ))}
         </ul>
       )}

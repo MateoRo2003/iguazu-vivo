@@ -1,9 +1,95 @@
 <!doctype html>
 <html lang="es-AR">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sin conexión · Iguazú Vivo</title>
-<style>body{font:18px/1.5 system-ui,sans-serif;background:#f8f4ed;color:#221a15;display:grid;place-content:center;min-height:100dvh;margin:0;padding:24px;text-align:center}a{color:#a83a1a;font-weight:700}button{font:inherit;font-weight:700;margin-top:16px;padding:12px 22px;border:0;border-radius:10px;background:#a83a1a;color:#fff}</style>
-<h1>Sin conexión</h1>
-<p>Para ver la fila y los reportes hace falta internet.</p>
-<p>Para llamar no hace falta: <a href="tel:911">911 policía</a>, <a href="tel:107">107 ambulancia</a>, <a href="tel:100">100 bomberos</a>.</p>
-<p><button onclick="location.reload()">Probar de nuevo</button></p>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Sin conexión · Iguazú Vivo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { font: 400 1rem/1.5 "Segoe UI", system-ui, sans-serif; color: #101a15; background: #fff; }
+  main { max-width: 688px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 24px 48px; }
+  h1, h2 { line-height: 1.2; }
+  h1 { margin: 18px 0 6px; font-size: 1.75rem; }
+  h2 { font-size: 1.4rem; }
+  .marca { display: flex; align-items: center; gap: 9px; font-size: 1.1rem; font-weight: 700; }
+  .marca svg { width: 28px; height: 28px; }
+  .boton { display: inline-flex; align-items: center; min-height: 52px; margin-top: 16px; padding: 12px 24px; border: 1px solid #c6cdc8; border-radius: 12px; background: #fff; color: inherit; font: inherit; font-weight: 700; text-decoration: none; }
+  button.boton { border-color: #0a5c36; background: #0a5c36; color: #fff; cursor: pointer; }
+  :focus-visible { outline: 3px solid #1a66d6; outline-offset: 2px; }
+  ul { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 26px 0; padding: 10px 0; border: solid #e3e7e4; border-width: 1px 0; }
+  li a { display: grid; padding: 6px 0; color: #56615b; font-size: .9rem; text-decoration: none; }
+  li strong { color: #b8231a; font-size: 2.1rem; line-height: 1.15; font-weight: 700; }
+  section + section:not([hidden]) { margin-top: 26px; padding-top: 24px; border-top: 1px solid #e3e7e4; }
+  #turno[hidden] + section { margin: 0; padding: 0; border: 0; }
+  .cuando { color: #0a5c36; font-size: .92rem; font-weight: 700; }
+  .nota { color: #56615b; font-size: .92rem; }
+</style>
+<main>
+  <p class="marca">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#0a5c36"/><path d="M96 272C136 260 164 200 174 152 190 212 216 248 256 248S322 212 338 152C348 200 376 260 416 272M96 320H416M176 220V400M336 220V400" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Iguazú Vivo
+  </p>
+  <h1>Sin conexión</h1>
+  <p>Los avisos, la fila del puente y el foro necesitan internet. Para llamar no hace falta.</p>
+  <button type="button" class="boton" onclick="location.reload()">Probar de nuevo</button>
+
+  <ul aria-label="Emergencias">
+    <li><a href="tel:911"><strong>911</strong> Policía</a></li>
+    <li><a href="tel:107"><strong>107</strong> Ambulancia</a></li>
+    <li><a href="tel:100"><strong>100</strong> Bomberos</a></li>
+  </ul>
+
+  <section id="turno" hidden>
+    <p class="cuando">Farmacia de turno</p>
+    <h2 id="nombre"></h2>
+    <p id="direccion"></p>
+    <p class="nota">Atiende <span id="hasta"></span>, según el cronograma que quedó guardado la última vez que entraste.</p>
+    <a class="boton" id="llamar" hidden></a>
+  </section>
+  <section>
+    <p class="cuando">Farmacia abierta las 24 horas</p>
+    <h2>Farmacia Cataratas del Iguazú</h2>
+    <p>Av. Victoria Aguirre 558</p>
+    <p class="nota">No entra en los turnos: abre siempre, según Google Maps.</p>
+    <a class="boton" href="tel:03757420218">Llamar al 3757 42-0218</a>
+  </section>
+</main>
+<!-- Copia de src/lib/turnos.ts, porque acá no llega nada más. pruebas/sin-conexion.test.ts avisa si quedan distintas -->
+<script type="application/json" id="farmacias">
+{
+  "farmas": ["Farmas", "Av. Islas Malvinas 256"],
+  "yvoty": ["Yvoty", "Laurel 443", "3757 31-9610"],
+  "ecosalud": ["Ecosalud", "Av. Rosario Vera Peñaloza 1129"],
+  "santa-catalina": ["Santa Catalina", "Santa María del Iguazú 546", "3757 57-4194"],
+  "macro-1": ["Macrofarma I", "Terminal de Ómnibus, local 4", "3757 31-3073"],
+  "giofarma-2": ["Giofarma II", "N. Kirchner y Dr. Schmidt", "3757 36-3911"],
+  "macro-2": ["Macrofarma II", "Av. Victoria Aguirre y Bogado", "3757 42-1334"],
+  "giofarma-1": ["Giofarma I", "Av. República Argentina 757", "3757 36-3911"],
+  "rys": ["RYS", "Av. República Argentina 189", "3757 42-0164"],
+  "macro-3": ["Macrofarma III", "Av. República Argentina 271", "3757 31-3093"],
+  "loarifarma": ["Loarifarma", "Av. Rosario Vera Peñaloza y H. Cámpora, local 2", "3757 44-3385"],
+  "del-monte": ["Del Monte", "Av. Tres Fronteras 467", "3757 52-7202"]
+}
+</script>
+<script>
+  addEventListener("online", function () { location.reload(); });
+  // El turno va de 8 a 8, en hora argentina (UTC-3). Si no hay nada guardado queda solo la de 24 horas
+  try {
+    var dia = function (horas) { return new Date(Date.now() - horas * 36e5).toISOString().slice(0, 10); };
+    var corre = dia(11), meses = JSON.parse(localStorage.getItem("iguazu-turnos"));
+    var f = JSON.parse(document.getElementById("farmacias").textContent)[meses[corre.slice(0, 7)][corre.slice(8) - 1]];
+    var poner = function (id, texto) { document.getElementById(id).textContent = texto; };
+    poner("nombre", f[0]);
+    poner("direccion", f[1]);
+    poner("hasta", corre === dia(3) ? "hasta mañana a las 8" : "hasta hoy a las 8 de la mañana");
+    if (f[2]) {
+      var a = document.getElementById("llamar");
+      a.textContent = "Llamar al " + f[2];
+      a.href = "tel:0" + f[2].replace(/\D/g, "");
+      a.hidden = false;
+    }
+    document.getElementById("turno").hidden = false;
+  } catch (e) {}
+</script>
 </html>

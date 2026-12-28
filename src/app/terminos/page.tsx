@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Lectura } from "@/componentes/Lectura";
 
 export const metadata: Metadata = { title: "Reglas y términos" };
 
 export default function Terminos() {
   return (
-    <article className="texto">
-      <h1>Reglas y términos</h1>
+    <Lectura titulo="Reglas y términos" volver="/mas/ayuda">
       <p>
         Iguazú Vivo es una página gratuita hecha por un vecino. <strong>No es oficial</strong>: no tiene relación con la Municipalidad,
         Aduana, Migraciones, Energía de Misiones ni ninguna otra empresa u organismo.
       </p>
 
-      <h2>De dónde salen los datos</h2>
+      <h2 id="datos">De dónde salen los datos</h2>
       <p>
         Los avisos, el puente y el foro los cargan las personas que usan la página. Puede estar desactualizado o equivocado. Usalo como una orientación, no
         para decidir algo urgente. <strong>En una emergencia llamá al 911, al 107 (ambulancia) o al 100 (bomberos).</strong> En <Link href="/telefonos">Teléfonos útiles</Link> hay más.
@@ -22,7 +22,7 @@ export default function Terminos() {
         Los barrios y los lugares útiles salen de OpenStreetMap y pueden tener errores. Si ves uno, <Link href="/sugerencias">avisanos</Link>.
       </p>
 
-      <h2>Noticias</h2>
+      <h2 id="noticias">Noticias</h2>
       <ul>
         <li>En <Link href="/noticias">Noticias</Link> se ven los titulares que publican los medios de Iguazú y la Municipalidad, con el link a cada nota. No las escribimos ni las revisamos: lo que dicen es de cada medio.</li>
         <li>No copiamos los textos. Las fotos se muestran desde la página de cada medio y los videos desde su canal de YouTube.</li>
@@ -30,7 +30,7 @@ export default function Terminos() {
         <li>Si sos de un medio y no querés aparecer, o ves una noticia que te perjudica, escribinos desde <Link href="/contacto">Contacto</Link>.</li>
       </ul>
 
-      <h2>Cómo se calcula el tiempo del puente</h2>
+      <h2 id="puente">Cómo se calcula el tiempo del puente</h2>
       <ul>
         <li>Tocá “Estoy en la fila” cuando frenás en la fila y “Ya crucé” cuando pasás el último control. Está pensado para autos.</li>
         <li>El número es el tiempo del medio entre los que cruzaron en los últimos 30 minutos.</li>
@@ -41,7 +41,7 @@ export default function Terminos() {
         <li>Si vas manejando, no uses el teléfono: pedile a quien te acompaña.</li>
       </ul>
 
-      <h2>Reglas para reportar</h2>
+      <h2 id="avisar">Reglas para reportar</h2>
       <ul>
         <li>Reportá solo lo que estás viendo o te está pasando.</li>
         <li>Cada reporte se borra solo: un accidente en 1 hora, un corte de luz en 4, un bache en 15 días. Acá está <Link href="/mas/avisos">cuánto dura cada uno</Link>. Si alguien confirma que sigue, dura más. Los accidentes, el tránsito lento y los controles nunca quedan más de 3 horas.</li>
@@ -51,14 +51,14 @@ export default function Terminos() {
         <li>Hay un límite de acciones por hora para evitar abusos.</li>
       </ul>
 
-      <h2>Avisos a las entidades</h2>
+      <h2 id="entidades">Avisos a las entidades</h2>
       <ul>
         <li>Cuando 3 personas confirman un problema, la página le puede escribir a quien le corresponde: la luz a Energía de Misiones, el agua al IMAS y el resto a la Municipalidad.</li>
         <li>Eso no reemplaza tu reclamo, no da un número de reclamo y no asegura una respuesta.</li>
         <li>En <Link href="/metricas">Métricas</Link> se ve qué se mandó y qué no.</li>
       </ul>
 
-      <h2>Reclamos que hacés vos</h2>
+      <h2 id="reclamos">Reclamos que hacés vos</h2>
       <ul>
         <li>En <Link href="/reclamar">Hacer un reclamo</Link> escribís una vez y le llega al área que corresponde. Según el caso lo manda la página, o te lo deja escrito en tu correo o en WhatsApp.</li>
         <li>Poné tus datos reales y contá solo lo que pasa. No uses el nombre de otra persona.</li>
@@ -66,7 +66,7 @@ export default function Terminos() {
         <li>La página manda hasta 3 reclamos por persona por día.</li>
       </ul>
 
-      <h2>Reglas del foro</h2>
+      <h2 id="foro">Reglas del foro</h2>
       <ul>
         <li>No se nombra ni se acusa a personas particulares.</li>
         <li>Nada de datos de otros: DNI, patentes, direcciones ni teléfonos.</li>
@@ -82,16 +82,16 @@ export default function Terminos() {
         <li>Cada persona es responsable de lo que escribe. A quien no cumple se le bloquea la cuenta.</li>
       </ul>
 
-      <h2>Pedir que se saque algo</h2>
+      <h2 id="bajas">Pedir que se saque algo</h2>
       <p>Si un dato o un mensaje del foro te perjudica o es falso, tocá “Denunciar” o escribinos desde <Link href="/contacto">Contacto</Link>. Respondemos en 24 a 48 horas.</p>
 
-      <h2>Mapa y barrios</h2>
+      <h2 id="mapa">Mapa y barrios</h2>
       <p>
         El mapa y las calles son de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> y sus colaboradores, con licencia ODbL.
         Algunas calles de tierra que faltaban las trazamos nosotros mirando imágenes satelitales (Esri, Vantor, Earthstar Geographics) y las
         detecciones de calles de Microsoft, también ODbL. Pueden tener errores.
         Los límites de los barrios no son oficiales y algunos son aproximados. Si el tuyo está mal, avisanos.
       </p>
-    </article>
+    </Lectura>
   );
 }

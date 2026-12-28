@@ -1,0 +1,225 @@
+/* ===== Foro ===== */
+
+/* La lista. El ícono va a la altura del título, que puede ocupar dos renglones */
+.lista-foro .renglon { align-items: flex-start; }
+.lista-foro .renglon-texto { grid-template-columns: minmax(0, 1fr); }
+.lista-foro .renglon strong { text-wrap: pretty; }
+.dato { display: block; }
+.dato b { color: var(--tinta); font-weight: 700; }
+.dato time { white-space: nowrap; }
+.cuantas { white-space: nowrap; }
+.cuantas .ico { width: 17px; height: 17px; margin-right: 2px; vertical-align: -.2em; }
+.mini { flex: none; width: 64px; height: 64px; margin: 2px 0; border-radius: var(--radio-chico); object-fit: cover; background: var(--papel); }
+/* Ya se resolvió: queda para leer, sin llamar la atención */
+.renglon:has(.ya) strong { color: var(--suave); }
+.dato.ya b { color: var(--verde); }
+.renglon:has(.ya) .mini { opacity: .55; }
+
+/* Con foto, en el celular no entra la columna de la derecha: la cantidad sigue al dato */
+@media (max-width: 559px) {
+  .lista-foro .renglon:has(> .mini) > .renglon-valor { display: none; }
+  .dato time:has(+ .cuantas) { margin-right: 6px; }
+}
+@media (min-width: 560px) {
+  .dato .cuantas { display: none; }
+  .lista-foro .renglon-valor { min-width: 44px; }
+}
+/* Que la sexta solapa se asome: si no, parece que son cinco */
+@media (max-width: 379px) { .lista-foro .solapa { padding-inline: 8px; } }
+
+.ver-mas { min-width: 160px; }
+.fallo { display: grid; justify-items: start; gap: 12px; }
+
+.reglas { border-top: 1px solid var(--linea); font-size: .95rem; }
+.reglas summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; font-weight: 700; cursor: pointer; list-style: none; }
+.reglas summary::-webkit-details-marker { display: none; }
+.reglas summary .ico { color: var(--suave); }
+.reglas[open] summary .ico { rotate: 180deg; }
+.reglas ol { display: grid; gap: 8px; padding: 0 0 12px 20px; }
+.reglas > p { padding-bottom: 12px; }
+
+/* Mientras manda. Sin `disabled`, que hace perder el foco a quien usa el teclado */
+:is(.hacer, .seguro, .responder, .publicar) .btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+
+/* ===== Una publicación con sus respuestas ===== */
+.post { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.en-que { margin-bottom: -10px; font-size: .95rem; color: var(--suave); }
+.en-que b { color: var(--tinta); }
+.en-que.listo b { color: var(--verde); }
+.post h1 { font-size: 1.65rem; line-height: 1.17; overflow-wrap: anywhere; }
+.cuerpo { font-size: 1.05rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.huesos { display: grid; gap: 12px; }
+.huesos > .hueso:nth-of-type(2) { margin-bottom: 8px; }
+.compartir { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 50%; background: none; font-size: 1.1rem; }
+
+/* Quién lo escribió, y a la derecha los tres puntos */
+.escrito { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.escrito > :not(.quien, .puntos) { grid-column: 1 / -1; }
+.quien { font-size: .9rem; line-height: 1.4; color: var(--suave); overflow-wrap: anywhere; }
+.quien b { color: var(--tinta); }
+.puntos { display: grid; place-items: center; width: 44px; height: 44px; margin: -12px -11px -12px 0; border: 0; border-radius: 50%; background: none; color: var(--suave); }
+.seguro { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; padding: 14px 16px; border-radius: var(--radio); background: var(--papel); font-size: .95rem; }
+.seguro[hidden] { display: none; }
+.seguro > p { flex: 1 1 100%; }
+.escrito > :is(.nota, .error) { margin-top: 6px; font-size: .92rem; }
+.en-revision, .dato .en-revision, .dato.ya .en-revision { color: var(--ambar-texto); font-weight: 700; }
+p.en-revision { font-size: .92rem; }
+
+/* El lugar y el puente */
+.ficha { margin-top: 6px; border-block: 1px solid var(--linea); }
+.ficha .renglon { min-height: 54px; }
+.ficha .renglon strong { font-weight: 400; }
+.ficha .nivel { margin: 0 2px 1px 3px; }
+.junto { white-space: nowrap; }
+.post .botones .btn { padding-inline: 14px; white-space: nowrap; }
+.hacer { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 4px; }
+.hacer > p { flex: 1 1 100%; }
+.hacer > p:empty { display: none; }
+
+.respuestas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 24px; border-top: 1px solid var(--linea); }
+/* La línea de abajo del lugar o del puente ya separa */
+.post:has(> .ficha:last-child) + .respuestas { padding-top: 0; border: 0; }
+.respuestas h2 { font-size: .92rem; font-weight: 700; color: var(--suave); }
+.respuestas h2:focus { outline: none; }
+.respuestas ul { display: grid; gap: 20px; list-style: none; }
+.respuestas .cuerpo { font-size: 1rem; line-height: 1.5; }
+.respuestas .escrito { row-gap: 2px; }
+.nueva { animation: nueva 2.4s ease-out; }
+.nueva:focus { outline: none; }
+@keyframes nueva { from { background: var(--verde-claro); box-shadow: 0 0 0 10px var(--verde-claro); } }
+
+/* Responder. El campo crece con lo que se escribe: la copia invisible le da el alto */
+.responder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.responder > * { flex: 1 1 100%; min-width: 0; }
+.crece { display: grid; }
+.crece > textarea, .crece::after { grid-area: 1 / 1; box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; max-height: 32dvh; padding: 12px 14px 10px; border: 1px solid var(--borde-campo); border-radius: var(--radio); font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.crece::after { content: attr(data-texto) " "; visibility: hidden; overflow: hidden; }
+.crece > textarea { resize: none; color: inherit; background: var(--blanco); }
+.crece > textarea:focus { outline: 2px solid var(--verde); outline-offset: -1px; border-color: var(--verde); }
+.responder > .mandar-respuesta { flex: none; min-height: 48px; }
+.firma-corta { border: 0; }
+.responder > .firma-corta { flex: 1 1 0; }
+.firma-corta > div { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.firma-corta label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px; font-size: .95rem; line-height: 1.25; cursor: pointer; }
+.firma-corta input { margin-bottom: 3px; }
+.firma-corta label span, .opcion span { overflow-wrap: anywhere; }
+input[type="radio"] { flex: none; width: 20px; height: 20px; accent-color: var(--verde); }
+/* El apodo aparece arriba de las opciones: así no se corren del dedo que las tocó */
+.responder > :is(.error, .crece) { order: -2; }
+.responder > .campo { order: -1; gap: 6px; }
+.responder > .campo > :is(.nota, .error) { margin: 0; font-size: .92rem; }
+.responder > .nota { order: 1; }
+.responder.afuera { align-items: center; gap: 12px 16px; font-size: .95rem; }
+.responder.afuera > p { flex: 1 1 0; }
+.responder.afuera > .btn { flex: none; min-height: 48px; }
+
+/* ===== Escribir y entrar ===== */
+.cabecera h1:focus { outline: none; }
+.entrar dl { display: grid; padding: 16px 0; border-block: 1px solid var(--linea); }
+.entrar dt { font-weight: 700; }
+.entrar dd { color: var(--suave); }
+.entrar dd + dt { margin-top: 14px; }
+.pedir-entrar { display: grid; justify-items: start; gap: 16px; }
+.con-google > p { color: var(--suave); }
+.con-google > .btn { justify-self: start; margin-top: 12px; }
+.nuevo :is(legend, .campo > label) small { font-size: inherit; font-weight: 400; color: var(--suave); }
+.nuevo .busqueda-campo { position: relative; }
+.nuevo .busqueda-campo > .ico { position: absolute; left: 16px; margin: 0; pointer-events: none; }
+.nuevo .busqueda-campo input { padding-left: 50px; }
+.otra-cosa { margin-bottom: -8px; }
+/* Se toca un poco más allá del texto */
+:is(.otra-cosa, .respuestas > .nota) .enlace { padding-block: 12px; }
+.opciones.de-a-una { grid-template-columns: minmax(0, 1fr); }
+.nuevo .crece > textarea, .nuevo .crece::after { max-height: none; padding: 13px 16px; }
+.nuevo .campo > #texto-ayuda { margin: -4px 0 10px; }
+.nuevo .campo > .error, .campo-apodo > .error { margin-top: 8px; font-size: .92rem; }
+.nuevo [aria-invalid="true"], #apodo[aria-invalid="true"] { border-color: var(--rojo); }
+.nuevo .campo-apodo { margin-top: -8px; }
+/* Son 20 letras como mucho: un campo de punta a punta pediría más */
+#apodo { max-width: 340px; }
+.lugar-elegido { display: flex; align-items: center; gap: 14px; padding: 4px 0; border-block: 1px solid var(--linea); }
+.lugar-elegido > .ico { width: 22px; height: 22px; }
+.lugar-elegido > p { flex: 1; min-width: 0; display: grid; padding: 9px 0; line-height: 1.4; overflow-wrap: anywhere; }
+.lugar-elegido small { font-size: .9rem; color: var(--suave); }
+.lugar-elegido > .cuadrado { margin-right: -14px; }
+.publicar { display: grid; justify-items: start; gap: 12px; scroll-margin-block: 20px; }
+.fotos-elegir > :not(legend) + * { margin-top: 12px; }
+.fotos-elegir ul { display: grid; grid-template-columns: repeat(3, minmax(0, 150px)); gap: 10px; list-style: none; }
+.fotos-elegir li { position: relative; }
+.fotos-elegir li img { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radio-chico); object-fit: cover; background: var(--papel); }
+.fotos-elegir li button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: #fff; }
+.fotos-elegir li button .ico { width: 28px; height: 28px; padding: 5px; border-radius: 6px; background: rgb(11 15 13 / .78); }
+.fotos-elegir label.btn { cursor: pointer; }
+.fotos-elegir label.btn:has(:focus-visible) { outline: 3px solid var(--yo); outline-offset: 2px; }
+
+/* ===== Fotos ===== */
+.fotos { list-style: none; }
+/* `relative`: si no, el texto oculto de las que no entran ensancha la página */
+.fotos button { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radio-chico); background: none; cursor: zoom-in; }
+.fotos img { display: block; width: 100%; height: auto; border-radius: var(--radio-chico); object-fit: cover; background: var(--papel); }
+.fotos:not(.varias) li { width: min(100%, calc(52dvh * var(--razon))); }
+/* En el celular va de punta a punta. A una muy alta se le recorta un poco, y entera se ve al tocarla */
+@media (max-width: 559px) {
+  .fotos:not(.varias) li { width: auto; }
+  .fotos:not(.varias) img { max-height: 60dvh; }
+}
+.fotos.varias { display: flex; gap: 8px; }
+
+/* Una foto entera, sobre negro */
+html:has(.visor[open]) { overflow: hidden; }
+.visor { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; background: #0b0f0d; color: #fff; overflow: hidden; }
+.visor-tira { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; outline: none; }
+.visor-tira::-webkit-scrollbar { display: none; }
+.visor-tira > div { flex: 0 0 100%; display: grid; place-items: center; min-width: 0; height: 100%; padding: calc(56px + env(safe-area-inset-top)) 0 calc(64px + env(safe-area-inset-bottom)); scroll-snap-align: center; scroll-snap-stop: always; }
+.visor img { width: auto; height: auto; max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.visor button { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; color: #fff; font-size: 1.3rem; }
+.visor :focus-visible { outline-color: #fff; outline-offset: -4px; }
+.visor-cerrar { position: absolute; z-index: 1; top: calc(4px + env(safe-area-inset-top)); right: 8px; }
+.visor-pie { position: absolute; inset: auto 0 calc(8px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 12px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 899px) {
+  /* Lugar para “Escribir”, que flota sobre el final */
+  .columna.lista-foro { padding-bottom: 96px; }
+  .ver-mas { width: 100%; }
+
+  /* El campo para responder queda siempre abajo: con pocas respuestas también */
+  .con-lado:has(> .hilo) { flex: 1; }
+  .columna.hilo { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 0; }
+  .post, .hilo > .fallo { padding: 10px 0 24px; }
+  .respuestas { padding-bottom: 28px; }
+  .responder { position: sticky; bottom: var(--teclado, 0px); z-index: 5; margin: auto calc(-1 * var(--lado)) 0; padding: 12px var(--lado) max(12px, calc(env(safe-area-inset-bottom) + 4px)); background: var(--blanco); border-top: 1px solid var(--linea); }
+  .responder:not(.abierto, .afuera) > .firma-corta { display: none; }
+  .responder:not(.abierto) > .crece { flex: 1 1 0; }
+  .responder > .mandar-respuesta { width: 48px; padding: 0; font-size: 1.15rem; }
+  .responder > .mandar-respuesta .ico { margin: 0; }
+  html:has(.responder) { scroll-padding-bottom: 130px; }
+  .publicar, .pedir-entrar { justify-items: stretch; }
+  .hacer > .btn { flex: 1 1 100%; }
+  /* Se corren con el dedo, y la que sigue se asoma */
+  .fotos.varias { overflow-x: auto; margin: 0 calc(-1 * var(--lado)); padding: 0 var(--lado); scroll-padding: 0 var(--lado); scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .fotos.varias::-webkit-scrollbar { display: none; }
+  .fotos.varias li { flex: none; width: min(80%, calc(270px * var(--razon))); scroll-snap-align: start; }
+  .fotos.varias :is(button, img) { height: 270px; }
+}
+
+@media (min-width: 900px) {
+  .lista-foro .flotante { min-height: 44px; padding: 10px 16px 7px; font-size: .95rem; }
+  .columna.hilo { gap: 28px; }
+  .columna.hilo > .cabecera { margin-bottom: -16px; }
+  .hilo .volver { display: inline-flex; align-items: center; gap: 8px; width: auto; margin-left: -4px; padding-right: 14px; border-radius: var(--radio); font-size: .95rem; font-weight: 700; text-decoration: none; }
+  .hilo .volver .ico { font-size: 1.15rem; margin-top: -.1em; }
+  .post { gap: 16px; }
+  .post h1 { font-size: 2rem; line-height: 1.15; }
+  .en-que { margin-bottom: -12px; font-size: 1rem; }
+  .compartir { width: auto; margin: 0; padding: 10px 16px 7px; border: 1px solid var(--borde); border-radius: var(--radio); font-size: .95rem; font-weight: 700; }
+  .fotos.varias li { flex: var(--razon) 1 0; min-width: 0; }
+  .responder { padding-top: 24px; border-top: 1px solid var(--linea); }
+  .crece > textarea, .crece::after { min-height: 96px; }
+
+  .extracto { display: block; overflow: hidden; font-size: .95rem; line-height: 1.5; color: var(--tinta); text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .puntos:hover, .compartir:hover { background: var(--papel); }
+  .visor button:hover:enabled { background: rgb(255 255 255 / .14); }
+}
