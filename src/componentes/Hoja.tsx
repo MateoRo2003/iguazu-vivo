@@ -222,7 +222,8 @@ export function useDeslizar(hoja: RefObject<HTMLElement | null>, modo: Modo) {
     oir("focusin", (e) => {
       if (e.target !== h && !estaAbierta(h) && (e.target as HTMLElement).getBoundingClientRect().bottom > h.parentElement!.getBoundingClientRect().bottom) m.current.alCambiar(true);
     });
-    lista.addEventListener("scroll", () => void (clave === INICIO && (bajada.current = lista.scrollTop)), { passive: true, signal });
+    // `puesta` y no `clave`: al abrir un aviso la lista va a cero, y ese scroll puede llegar antes de que se desarme este efecto
+    lista.addEventListener("scroll", () => void (puesta.current === INICIO && (bajada.current = lista.scrollTop)), { passive: true, signal });
     addEventListener("popstate", () => {
       pedida.current = null;
       poner(h, new URLSearchParams(location.search).get("ver") === "avisos");
