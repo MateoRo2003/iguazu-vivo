@@ -15,7 +15,7 @@
 .mapa .leaflet-control-zoom.leaflet-bar a:hover { background: var(--papel); }
 .mapa .leaflet-control-zoom a:focus-visible { outline-offset: -4px; }
 
-/* ===== Avisos: redondos. Los que más importan, con su dibujo; el resto, un punto ===== */
+/* ===== Avisos: de lejos, puntos. Al acercarse, redondos con su dibujo ===== */
 .mapa .pin { display: grid; place-items: center; border: 2.5px solid #fff; border-radius: 50%; background: var(--color); color: #fff; font-size: 1.05rem; box-shadow: 0 1px 2px rgb(16 26 21 / .3), 0 2px 6px rgb(16 26 21 / .15); }
 /* En blanco: falta que alguien más lo confirme */
 .mapa .pin.dudoso { border-color: var(--color); background: #fff; color: var(--color); }

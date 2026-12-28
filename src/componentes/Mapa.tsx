@@ -104,10 +104,12 @@ function limitar(m: L.Map, vista: L.LatLngBounds) {
 
 /** Con menos zoom los nombres de los lugares se tapan entre sí. */
 const ZOOM_NOMBRES = 16;
-/** Desde acá entran también los íconos de los baches y la basura, y lo del foro. */
+/** Más lejos que esto los avisos son todos puntos, también con un filtro. Desde acá, cada uno con su dibujo: se sabe qué es sin tocarlo. */
+const ZOOM_ICONOS = 15;
+/** Desde acá se pinta también la cuadra de cada aviso, y entra lo del foro. */
 const ZOOM_TODO = 16;
-/** Píxeles entre dos íconos. De lejos quedan pocos y lo demás son puntos; con un filtro, todos los que entren. */
-const aire = (zoom: number, todo: boolean) => (todo || zoom >= ZOOM_TODO ? 2 * ICONO + 2 : zoom >= 15 ? 76 : 104);
+/** Píxeles entre dos íconos: entran todos los que no se tapen. */
+const AIRE = 2 * ICONO + 2;
 
 /** Cuál se ve primero: lo que corta el paso, lo que más vecinos confirman y lo más nuevo. */
 function peso(a: Aviso, ahora: number): number {
@@ -302,8 +304,9 @@ export default function Mapa(p: Props) {
     const c = capas.current!.marcas.clearLayers();
     const m = mapaRef.current!;
     const deCerca = todo || zoom >= ZOOM_TODO;
-    // Con algo elegido, lo demás queda en puntos: se ve grande solo lo que se está mirando
-    const hayElegido = Boolean(elegido || sitio || viendoTurno);
+    const conIconos = zoom >= ZOOM_ICONOS;
+    // De lejos y con algo elegido, los lugares también quedan en puntos: se ve grande solo lo que se está mirando
+    const lugarConIcono = conIconos || !(elegido || sitio || viendoTurno);
     const pintadas: Linea[] = [];
     const marcas: (Marca & { donde: L.LatLng; poner: Poner })[] = [];
     const sumar = (en: L.LatLngExpression, resto: Pick<Marca, "peso" | "icono" | "r"> & { poner: Poner }) => {
@@ -327,7 +330,7 @@ export default function Mapa(p: Props) {
       }
       const poner: Poner = ({ icono: conIcono, en }) => {
         const lado = esElegido ? 50 : conIcono ? 2 * ICONO : 28;
-        const clases = [conIcono ? "pin" : "mota", a.tipo, firme ? "" : "dudoso", !conIcono && menor ? "menor" : "", apagado, esElegido ? "elegido" : ""];
+        const clases = [conIcono ? "pin" : "mota", a.tipo, firme ? "" : "dudoso", !conIcono && menor && !todo ? "menor" : "", apagado, esElegido ? "elegido" : ""];
         return alActivar(
           L.marker(en, {
             icon: L.divIcon({ className: clases.join(" "), html: conIcono ? svg(icono) : "", iconSize: [lado, lado] }),
@@ -339,7 +342,7 @@ export default function Mapa(p: Props) {
         ).addTo(c);
       };
       if (esElegido) poner({ icono: true, en: L.latLng(centroDe(a)) });
-      else sumar(centroDe(a), { peso: peso(a, ahora), icono: !hayElegido && (deCerca || (!menor && Boolean(firme))), poner });
+      else sumar(centroDe(a), { peso: peso(a, ahora), icono: conIconos, poner });
     }
 
     for (const l of sitios) {
@@ -357,7 +360,7 @@ export default function Mapa(p: Props) {
         () => props.current.onSitio(l.id),
       ).addTo(c);
       if (esElegido) poner({ icono: true, en: L.latLng(l) });
-      else sumar(l, { peso: -20, icono: !hayElegido, r: 15, poner });
+      else sumar(l, { peso: -20, icono: lugarConIcono, r: 15, poner });
     }
 
     // Varias publicaciones sobre la misma cuadra: un solo globo
@@ -373,7 +376,7 @@ export default function Mapa(p: Props) {
       const clase = claseDe(xs[0].tema, xs[0].clase);
       const nombre = `${xs.length > 1 ? plural(xs.length, "publicación", "publicaciones") : `${clase ? `${clase.nombre}: ` : ""}${xs[0].titulo}`}, en ${lugar.nombre}`;
       sumar(lugar, {
-        peso: -40, icono: !hayElegido,
+        peso: -40, icono: conIconos,
         poner: ({ icono, en }) => alActivar(
           L.marker(en, {
             icon: L.divIcon({ className: icono ? `globo ${capa}` : `mota menor ${capa}`, html: icono ? svg(capa === "foro" ? "foro" : TEMAS[capa].icono) : "", iconSize: icono ? [34, 30] : [28, 28] }),
@@ -394,7 +397,7 @@ export default function Mapa(p: Props) {
     // El control y la palabra "Aduana", que va a la izquierda
     const aduana = m.project(CARTEL, zoom);
     const fijas = [...[0, 24, 44, 66].map((d) => ({ x: aduana.x - d, y: aduana.y, r: 9 })), ...(turno ? (viendoTurno ? conNombre(turno) : [fijo(turno, 18)]) : []), ...sitios.filter((l) => l.id === sitio).flatMap(conNombre), ...avisos.filter((a) => a.clave === elegido).map((a) => fijo(centroDe(a), 27))];
-    const puestas = acomodar(marcas, aire(zoom, todo), fijas).map(({ icono, dx, dy }, i) => {
+    const puestas = acomodar(marcas, AIRE, fijas).map(({ icono, dx, dy }, i) => {
       const { x, y, donde, poner } = marcas[i];
       const marca = poner({ icono, en: dx || dy ? m.unproject([x + dx, y + dy], zoom) : donde });
       return { marca, x: x + dx, y: y + dy, r: icono ? (marcas[i].r ?? ICONO) : PUNTO };
