@@ -18,6 +18,8 @@ body:has(.noticias) { height: 100dvh; overflow: hidden; overscroll-behavior: non
 /* La foto o el video ocupan lo que deja libre el texto */
 .noticia:has(.noticia-media) { padding-top: 0; justify-content: flex-start; }
 .noticia-media { flex: 1 0 150px; min-height: 0; position: relative; margin: 0 -20px; background: #000; overflow: hidden; }
+/* Mientras carga la foto se ve el color del tema, no un cuadro negro */
+.noticia:not(.con-video) .noticia-media { background: rgb(0 0 0 / .2); }
 .noticia-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .noticia-media iframe { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; border: 0; }
 .noticia-media ~ h2 { font-size: clamp(1.3rem, 5.6vw, 1.6rem); }
@@ -55,6 +57,7 @@ body:has(.noticias) { height: 100dvh; overflow: hidden; overscroll-behavior: non
 .de-clima { --fondo: #235789; } .de-servicios { --fondo: #7a4b00; } .de-frontera { --fondo: var(--verde); }
 .de-deportes { --fondo: #5b3a8c; } .de-salud { --fondo: #9c2c4a; } .de-educacion { --fondo: #3d4f9f; }
 .de-cultura { --fondo: #8a3a78; } .de-turismo { --fondo: #0f5f66; } .de-ciudad { --fondo: #3b4640; }
+.de-policiales { --fondo: #2f3b52; }
 .noticia.final { justify-content: center; background: var(--papel); color: var(--tinta); }
 
 .flechas { display: none; }

@@ -31,16 +31,17 @@ describe("leer el canal", () => {
 });
 
 describe("qué se muestra", () => {
-  it("deja afuera policiales y accidentes", () => {
-    for (const t of ["Detuvieron a un hombre en Iguazú", "Un herido tras un choque en la ruta 12", "Murió un vecino", "Robo en una escuela", "Allanamiento en Villa Alta", "Argentino muere tras recibir un disparo en Foz", "Un camionero estacionó y desapareció"]) expect(sirve(nota(t)), t).toBe(false);
-    expect(sirve(nota("Un operativo en la ciudad", "ahora", ["Policiales Iguazú"]))).toBe(false);
+  it("los policiales y accidentes entran, con su tema", () => {
+    for (const t of ["Detuvieron a un hombre en Iguazú", "Un herido tras un choque en la ruta 12", "Murió un vecino", "Robo en una escuela", "Allanamiento en Villa Alta", "Argentino muere tras recibir un disparo en Foz", "Un camionero estacionó y desapareció"]) expect([sirve(nota(t)), temaDe(nota(t))], t).toEqual([true, "policiales"]);
+    expect(temaDe(nota("Un operativo en la ciudad", "ahora", ["Policiales Iguazú"]))).toBe("policiales");
   });
   it("no confunde las buenas noticias", () => {
-    for (const t of ["Navidad en Iguazú sin heridos ni intoxicados en el SAMIC", "Corte de agua en Villa Florida", "Matófilo expone en el museo"]) expect(sirve(nota(t)), t).toBe(true);
-    expect(sirve(nota("Encontraron el cuerpo sin vida de un turista"))).toBe(false);
+    for (const t of ["Navidad en Iguazú sin heridos ni intoxicados en el SAMIC", "Corte de agua en Villa Florida", "Matófilo expone en el museo"]) expect(temaDe(nota(t)), t).not.toBe("policiales");
+    expect(temaDe(nota("Encontraron el cuerpo sin vida de un turista"))).toBe("policiales");
   });
   it("lo nacional entra solo si nombra a Iguazú", () => {
-    expect(sirve(nota("Las ventas en el país subieron", "ahora", ["Economía"]))).toBe(false);
+    expect(sirve(nota("Las ventas en el país subieron", "ahora", ["Nacionales"]))).toBe(false);
+    expect(sirve(nota("Cómo pagar con el celular", "ahora", ["Tecnología"]))).toBe(true);
     expect(sirve(nota("Una moneda de las Cataratas del Iguazú", "cvi", ["Nacionales"]))).toBe(true);
   });
   it("elige el tema", () => {

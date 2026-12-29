@@ -23,6 +23,7 @@ export const TEMAS_NOTICIA = {
   educacion: { nombre: "Educación", icono: "escuela" },
   cultura: { nombre: "Cultura", icono: "musica" },
   turismo: { nombre: "Turismo", icono: "mirador" },
+  policiales: { nombre: "Policiales", icono: "sirena" },
   ciudad: { nombre: "Ciudad", icono: "oficina" },
 } as const satisfies Record<string, { nombre: string; icono: NombreIcono }>;
 export type TemaNoticia = keyof typeof TEMAS_NOTICIA;

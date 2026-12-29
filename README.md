@@ -17,7 +17,7 @@ La versión de prueba está en https://iguazu-en-vivo.vercel.app. Se publica sol
 - `src/lib/foro.ts`: publicar, comentar, denunciar y moderar. `src/lib/filtro.ts` decide qué se revisa antes de salir.
 - `src/lib/avisar.ts`: le escribe a la entidad que corresponde cuando 3 vecinos confirman un problema. Apagado hasta completar `.env.example`.
 - `src/lib/entidades.ts`: qué problema le toca a quién y sus contactos públicos.
-- `src/lib/noticias.ts`: trae los titulares de los medios por RSS, saca los policiales y junta los que cuentan lo mismo. Ahí se elige de qué medios se muestran fotos (`FOTOS`) y videos (`YOUTUBE`).
+- `src/lib/noticias.ts`: trae los titulares de los medios por RSS, les pone tema y junta los que cuentan lo mismo. Ahí se elige de qué medios se muestran fotos (`FOTOS`) y videos (`YOUTUBE`).
 - `src/lib/metricas.ts`: las cuentas de `/metricas`.
 - `src/lib/tipos.ts`: tipos de aviso y cuánto dura cada uno.
 - `src/lib/calles.ts`: qué cuadra está más cerca de un punto.

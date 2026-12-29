@@ -171,7 +171,7 @@ async function traer(url: string, clave?: string): Promise<string> {
 
 const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-/** Policiales y accidentes: suelen traer nombres de personas. Se mira por palabras, así que alguna se puede escapar. */
+/** Policiales y accidentes, por palabras: así que a alguna le puede tocar otro tema. */
 const POLICIAL = new RegExp(`\\b(?:${[
   "polici(?:a|as|al|ales)", "judicial(?:es)?", "deten(?:id[oa]s?|cion|ciones)", "detuv\\w+", "detien\\w+", "aprehen\\w+", "demorad[oa]s?", "arrest\\w+",
   "rob(?:o|os|aron|ada|ado|adas|ados|ar|aba|aban)", "hurt\\w+", "asalt\\w+", "ladr\\w+", "allana\\w+", "secuestr\\w+", "contraband\\w+", "narco\\w*", "drogas?", "marihuana", "cocaina",
@@ -183,14 +183,13 @@ const POLICIAL = new RegExp(`\\b(?:${[
 /** "Navidad sin heridos ni intoxicados" es una buena noticia. */
 const SIN = /\bsin (?!vida)\w+(?: ni \w+)?/g;
 const DE_ACA = /iguazu|catarata|yaguarete|tancredo|garganta del diablo|600 hectareas/;
-const DE_AFUERA = /^(?:nacional(?:es)?|internacional(?:es)?|mundo|pais|economia|efemerides|espectaculos?|farandula|tecnologia)$/;
+const DE_AFUERA = /^(?:nacional(?:es)?|internacional(?:es)?|mundo|pais)$/;
 
+/** Entran todos los temas. Lo único que queda afuera es lo del país y del mundo que no nombra a Iguazú. */
 export function sirve(n: Nota): boolean {
   if (n.medio === "muni") return true;
-  const titulo = plano(n.titulo).replace(SIN, " ");
   const categorias = n.categorias.map(plano);
-  if (POLICIAL.test(titulo) || categorias.some((c) => POLICIAL.test(c))) return false;
-  return DE_ACA.test(titulo) || !categorias.some((c) => DE_AFUERA.test(c)) || categorias.some((c) => DE_ACA.test(c));
+  return DE_ACA.test(plano(n.titulo)) || !categorias.some((c) => DE_AFUERA.test(c)) || categorias.some((c) => DE_ACA.test(c));
 }
 
 /** En orden: gana el primero que coincide. */
@@ -206,6 +205,7 @@ const PISTAS: [TemaNoticia, RegExp][] = [
 ];
 
 export function temaDe(n: Nota): TemaNoticia {
+  if ([n.titulo, ...n.categorias].some((t) => POLICIAL.test(plano(t).replace(SIN, " ")))) return "policiales";
   // Primero el titular: las categorías son más generales
   for (const texto of [plano(n.titulo), n.categorias.map(plano).join(" ")]) {
     const p = PISTAS.find(([, r]) => r.test(texto));

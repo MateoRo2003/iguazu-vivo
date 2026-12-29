@@ -269,7 +269,7 @@ function Cinta({ datos, cual, esconder }: { datos: Datos; cual: Cual; esconder: 
         ))}
         <div className="noticia final">
           <h2>{lista.length ? "Eso es todo por ahora" : `Por ahora no hay ${cual === "videos" ? "videos" : medio ? "noticias de este medio" : "noticias"}`}</h2>
-          <p>Las notas, las fotos y los videos son de cada medio, y se leen en su página. No mostramos policiales ni accidentes.</p>
+          <p>Las notas, las fotos y los videos son de cada medio, y se leen en su página.</p>
           <div className="botones">
             {lista.length > 1 && <button type="button" className="btn btn-principal" onClick={() => cinta.current!.scrollTo({ top: 0, behavior: "instant" })}>Volver a la primera</button>}
             {medio && <a className="btn btn-borde" href={MEDIOS[medio].sitio} target="_blank" rel="noopener">Ver más en su página</a>}
