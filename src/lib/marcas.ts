@@ -22,7 +22,7 @@ export interface Puesta {
 
 /**
  * Los que más pesan van con ícono, a `aire` píxeles uno de otro o más. Los demás son puntos, y el que quedaría tapado sale
- * para el costado. `fijas` son cosas que ya están puestas y no se corren, como la farmacia de turno.
+ * para el costado. `fijas` son cosas que ya están puestas y no se corren, como el cartel de la Aduana.
  */
 export function acomodar(marcas: Marca[], aire: number, fijas: { x: number; y: number; r: number }[] = []): Puesta[] {
   const orden = marcas.map((_, i) => i).sort((a, b) => marcas[b].peso - marcas[a].peso);

@@ -25,6 +25,7 @@
 .mota::before { content: ""; position: absolute; inset: 0; width: 14px; height: 14px; margin: auto; border: 2px solid #fff; border-radius: 50%; background: var(--color); box-shadow: 0 1px 2px rgb(16 26 21 / .35); }
 .mota.dudoso::before { width: 12px; height: 12px; border-color: var(--color); background: #fff; }
 .mota.menor::before { width: 8px; height: 8px; border: 0; background: #97a19c; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .8); }
+.mota.de-farmacia { --color: var(--verde); }
 /* Un lugar que no entró con su ícono: cuadrado, como los demás lugares */
 .mota.de-lugar::before { width: 10px; height: 10px; border: 2px solid var(--verde); border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / .8); }
 .por-irse { opacity: .6; }

@@ -46,13 +46,22 @@ const YT = { cada: HORA, dura: 30 * DIA, max: 10 };
  * De qué medios se muestran las fotos, y cuántas páginas se abren por turno para buscarlas cuando no vienen en el canal.
  * Si un medio no quiere, se saca de acá. La Municipalidad no está: bloquea que sus fotos se vean desde otra página.
  */
-const FOTOS: Partial<Record<Medio, { porTurno: number; turno: number }>> = {
+interface BuscarFotos {
+  porTurno: number;
+  turno: number;
+  /** Una dirección que da las últimas notas con su foto, todas en un pedido. */
+  lista?: string;
+}
+const FOTOS: Partial<Record<Medio, BuscarFotos>> = {
   voz: { porTurno: 5, turno: 3 * MIN },
   actualizate: { porTurno: 5, turno: 3 * MIN },
   ahora: { porTurno: 5, turno: 3 * MIN },
   // Con el canal suma 3 consultas por hora, lo que permite
-  cvi: { porTurno: 1, turno: 31 * MIN },
+  cvi: { porTurno: 1, turno: 31 * MIN, lista: "https://cvinoticias.com/v3/wp-json/wp/v2/posts" },
 };
+
+/** Si la página de una nota no respondió, cuándo se vuelve a probar. */
+const REINTENTO = 6 * HORA;
 
 const MAX_POR_MEDIO = 80;
 const MAX_LARGO = 4_000_000;
@@ -107,6 +116,14 @@ export function fotoDePagina(html: string, medio: Medio): string | undefined {
   return fotoEntre([...principal.slice(0, 1), ...cuerpo], medio);
 }
 
+const ConFoto = z.array(z.object({ link: z.string(), yoast_head_json: z.object({ og_image: z.array(z.object({ url: z.string() })).optional() }).optional() }));
+/** De la lista de notas de un medio, la foto de cada una, por la dirección de la nota. */
+export const fotosDeLista = (json: string, medio: Medio): Map<string, string> =>
+  new Map(ConFoto.parse(JSON.parse(json)).flatMap(({ link, yoast_head_json: y }) => {
+    const foto = fotoEntre((y?.og_image ?? []).map((i) => `<img src="${i.url}">`), medio);
+    return foto ? [[link, foto] as const] : [];
+  }));
+
 export function leerCanal(xml: string, medio: Medio, ahora: number): Nota[] {
   return [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)].flatMap(([item]) => {
     const [titulo] = partes(item, "title");
@@ -158,10 +175,10 @@ const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
 const POLICIAL = new RegExp(`\\b(?:${[
   "polici(?:a|as|al|ales)", "judicial(?:es)?", "deten(?:id[oa]s?|cion|ciones)", "detuv\\w+", "detien\\w+", "aprehen\\w+", "demorad[oa]s?", "arrest\\w+",
   "rob(?:o|os|aron|ada|ado|adas|ados|ar|aba|aban)", "hurt\\w+", "asalt\\w+", "ladr\\w+", "allana\\w+", "secuestr\\w+", "contraband\\w+", "narco\\w*", "drogas?", "marihuana", "cocaina",
-  "femicid\\w+", "homicid\\w+", "asesin\\w+", "crimen(?:es)?", "mat(?:o|aron)", "mur(?:io|ieron)", "muert\\w+", "fallec\\w+", "cadaver\\w*", "sin vida", "suicid\\w+", "ahog\\w+",
-  "abus(?:o|os|ador|ar|aron)", "viola(?:cion|dor|ron)", "violencia", "agre(?:dio|dieron|sion|siones|sor)", "atac(?:o|aron)", "amenaz\\w+", "apunal\\w+", "machet\\w+", "tiro(?:s|teo)", "balead\\w+", "armas?",
+  "femicid\\w+", "homicid\\w+", "asesin\\w+", "crimen(?:es)?", "mat(?:o|aron)", "mur(?:io|ieron)", "muere[n]?", "muert\\w+", "fallec\\w+", "cadaver\\w*", "sin vida", "suicid\\w+", "ahog\\w+",
+  "abus(?:o|os|ador|ar|aron)", "viola(?:cion|dor|ron)", "violencia", "agre(?:dio|dieron|sion|siones|sor)", "atac(?:o|aron)", "amenaz\\w+", "apunal\\w+", "machet\\w+", "tiro(?:s|teo)", "disparos", "balead\\w+", "balazos?", "armas?",
   "herid[oa]s?", "lesionad[oa]s?", "accidente\\w*", "choque\\w*", "choc(?:o|aron)", "siniestro\\w*", "volc(?:o|aron)", "vuelco\\w*", "despist\\w+", "atropell\\w+", "embisti\\w+",
-  "profug\\w+", "imputad\\w+", "condena\\w*", "prision", "fiscal(?:ia)?", "victimas?", "estafa\\w*", "desaparecid[oa]s?",
+  "profug\\w+", "imputad\\w+", "condena\\w*", "prision", "fiscal(?:ia)?", "victimas?", "estafa\\w*", "desaparecid[oa]s?", "desaparec(?:io|ieron)",
 ].join("|")})\\b`);
 /** "Navidad sin heridos ni intoxicados" es una buena noticia. */
 const SIN = /\bsin (?!vida)\w+(?: ni \w+)?/g;
@@ -284,33 +301,48 @@ export async function actualizar(db: Almacen, ahora = Date.now(), leer: Traer = 
 }
 
 const guardadas = (db: Almacen): Promise<Todo> => db.hgetall<Guardado>(K.notas);
-const CON_FOTO = Object.entries(FOTOS) as [Medio, { porTurno: number; turno: number }][];
-/** "" quiere decir que se buscó y no tiene. */
-type Fotos = Record<string, { url: string }>;
-const sinFoto = (g: Guardado | undefined, fotos: Fotos) => (g?.notas ?? []).filter((n) => !n.foto && !fotos[n.id] && sirve(n));
+const CON_FOTO = Object.entries(FOTOS) as [Medio, BuscarFotos][];
+/** Sin `url`, se buscó y no tiene. Con `otra`, no se pudo saber: desde esa hora se prueba de nuevo en la página de la nota. */
+interface Foto {
+  url: string;
+  otra?: number;
+}
+type Fotos = Record<string, Foto>;
+const sinFoto = (g: Guardado | undefined, fotos: Fotos, ahora: number) =>
+  (g?.notas ?? []).filter((n) => !n.foto && (!fotos[n.id] || ahora >= (fotos[n.id].otra ?? Infinity)) && sirve(n));
 
 /** Busca en la página de la nota las fotos que no vinieron en el canal. De a pocas, para no molestar al medio. */
 export async function completarFotos(db: Almacen, ahora = Date.now(), leer: Traer = traer): Promise<void> {
-  const [todo, fotos] = await Promise.all([guardadas(db), db.hgetall<{ url: string }>(K.fotos)]);
+  const [todo, fotos] = await Promise.all([guardadas(db), db.hgetall<Foto>(K.fotos)]);
   const vivas = new Set(Object.values(todo).flatMap((g) => g.notas.map((n) => n.id)));
   const viejas = Object.keys(fotos).filter((id) => !vivas.has(id));
   if (viejas.length) await db.hdel(K.fotos, ...viejas);
-  await Promise.all(CON_FOTO.map(async ([m, { porTurno, turno }]) => {
-    const faltan = sinFoto(todo[m], fotos).slice(0, porTurno);
+  await Promise.all(CON_FOTO.map(async ([m, { porTurno, turno, lista }]) => {
+    const faltan = sinFoto(todo[m], fotos, ahora);
     // CVI pide un minuto entre una consulta y otra
     if (!faltan.length || (m === "cvi" && ahora - todo[m].leido < MIN)) return;
     if ((await db.contar(K.turno(`fotos:${m}`), turno / 1000)) !== 1) return;
-    for (const n of faltan) {
-      const url = await leer(n.link).then((h) => fotoDePagina(h, m), () => undefined);
-      await db.hset(K.fotos, n.id, { url: url ?? "" });
+    const guardar = (n: Nota, foto: Foto) => db.hset(K.fotos, n.id, foto);
+    const nuevas = faltan.filter((n) => !fotos[n.id]);
+    if (lista && nuevas.length) {
+      try {
+        const deLista = fotosDeLista(await leer(lista), m);
+        // La que no está en la lista se busca en su página, en otro turno
+        await Promise.all(nuevas.map((n) => guardar(n, deLista.has(n.link) ? { url: deLista.get(n.link)! } : { url: "", otra: ahora })));
+      } catch (e) {
+        console.error("noticias fotos", m, e instanceof Error ? e.message : e);
+      }
+      return;
     }
+    for (const n of faltan.slice(0, porTurno))
+      await guardar(n, await leer(n.link).then((h) => ({ url: fotoDePagina(h, m) ?? "" }), () => ({ url: "", otra: ahora + REINTENTO })));
   }));
 }
 
 export interface Resultado {
   lista: Noticia[];
   videos: Noticia[];
-  /** Lo que conviene hacer después de responder, para que nadie espere. */
+  /** Lo que queda por traer: titulares nuevos y fotos. */
   falta: (() => Promise<void>) | null;
 }
 
@@ -323,13 +355,13 @@ export async function noticias(db: Almacen, ahora = Date.now(), leer: Traer = tr
     todo = await guardadas(db);
   }
   if (!Object.keys(todo).length) throw new Aviso("Todavía no pudimos traer las noticias. Probá de nuevo en un rato.", 503);
-  const [fuera, fotos] = await Promise.all([db.hgetall<Escondida>(K.escondidas), db.hgetall<{ url: string }>(K.fotos)]);
+  const [fuera, fotos] = await Promise.all([db.hgetall<Escondida>(K.escondidas), db.hgetall<Foto>(K.fotos)]);
   const seVe = (n: Nota, dura: number) => ahora - n.fecha < dura && !fuera[n.id] && sirve(n);
   const deFuentes = (video: boolean) => FUENTES.filter((f) => f.clave.startsWith("yt-") === video).flatMap((f) => (todo[f.clave]?.notas ?? []).filter((n) => seVe(n, f.dura)));
   const notas = deFuentes(false).map((n) => (!n.foto && fotos[n.id]?.url ? { ...n, foto: fotos[n.id].url } : n));
   const videos = [...deFuentes(true), ...ELEGIDOS.filter((n) => seVe(n, YT.dura))].sort((a, b) => b.fecha - a.fecha)
     .map((n): Noticia => ({ tema: temaDe(n), versiones: [paraMostrar(n)] }));
-  const buscar = toca || CON_FOTO.some(([m]) => sinFoto(todo[m], fotos).length > 0);
+  const buscar = toca || CON_FOTO.some(([m]) => sinFoto(todo[m], fotos, ahora).length > 0);
   return {
     lista: juntar(notas),
     videos,

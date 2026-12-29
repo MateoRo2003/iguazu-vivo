@@ -279,12 +279,12 @@ export default function Mapa(p: Props) {
 
   useEffect(() => {
     const c = capas.current!.turno.clearLayers();
-    if (!turno) return;
-    const lado = viendoTurno ? 46 : 30;
+    // Si no se está mirando, es una marca más: se pone junto con los avisos
+    if (!turno || !viendoTurno) return;
     alActivar(
       L.marker(turno, {
-        icon: L.divIcon({ className: `sitio de-turno ${viendoTurno ? "elegido" : ""}`, html: `${svg("farmacia")}<b>${turno.nombre}</b>`, iconSize: [lado, lado] }),
-        title: `${queTurno}: ${turno.nombre}`, zIndexOffset: viendoTurno ? 1500 : 400,
+        icon: L.divIcon({ className: "sitio de-turno elegido", html: `${svg("farmacia")}<b>${turno.nombre}</b>`, iconSize: [46, 46] }),
+        title: `${queTurno}: ${turno.nombre}`, zIndexOffset: 1500,
       }),
       `${queTurno}: ${turno.nombre}`,
       () => props.current.onTurno(),
@@ -363,6 +363,22 @@ export default function Mapa(p: Props) {
       else sumar(l, { peso: -20, icono: lugarConIcono, r: 15, poner });
     }
 
+    // La farmacia de turno: de lejos un punto, como los avisos. Con las demás farmacias a la vista, va con su cruz
+    if (turno && !viendoTurno) {
+      const nombre = `${queTurno}: ${turno.nombre}`;
+      sumar(turno, {
+        peso: -10, r: 15, icono: conIconos || (lugarConIcono && sitios.some((l) => l.grupo === "farmacias")),
+        poner: ({ icono, en }) => alActivar(
+          L.marker(en, {
+            icon: L.divIcon({ className: icono ? "sitio de-turno" : "mota de-farmacia", html: icono ? `${svg("farmacia")}<b>${turno.nombre}</b>` : "", iconSize: icono ? [30, 30] : [28, 28] }),
+            title: nombre, keyboard: icono, zIndexOffset: icono ? 400 : 0,
+          }),
+          nombre,
+          () => props.current.onTurno(),
+        ).addTo(c),
+      });
+    }
+
     // Varias publicaciones sobre la misma cuadra: un solo globo
     const lugares = new Map<string, EnMapa[]>();
     for (const x of deCerca ? foro : []) {
@@ -396,7 +412,7 @@ export default function Mapa(p: Props) {
     };
     // El control y la palabra "Aduana", que va a la izquierda
     const aduana = m.project(CARTEL, zoom);
-    const fijas = [...[0, 24, 44, 66].map((d) => ({ x: aduana.x - d, y: aduana.y, r: 9 })), ...(turno ? (viendoTurno ? conNombre(turno) : [fijo(turno, 18)]) : []), ...sitios.filter((l) => l.id === sitio).flatMap(conNombre), ...avisos.filter((a) => a.clave === elegido).map((a) => fijo(centroDe(a), 27))];
+    const fijas = [...[0, 24, 44, 66].map((d) => ({ x: aduana.x - d, y: aduana.y, r: 9 })), ...(turno && viendoTurno ? conNombre(turno) : []), ...sitios.filter((l) => l.id === sitio).flatMap(conNombre), ...avisos.filter((a) => a.clave === elegido).map((a) => fijo(centroDe(a), 27))];
     const puestas = acomodar(marcas, AIRE, fijas).map(({ icono, dx, dy }, i) => {
       const { x, y, donde, poner } = marcas[i];
       const marca = poner({ icono, en: dx || dy ? m.unproject([x + dx, y + dy], zoom) : donde });
@@ -451,7 +467,7 @@ export default function Mapa(p: Props) {
     }
     if (conFoco && document.activeElement === document.body)
       [...caja.current!.querySelectorAll<HTMLElement>(".leaflet-marker-icon")].find((e) => e.getAttribute("aria-label") === conFoco)?.focus({ preventScroll: true });
-  }, [mapaRef, avisos, foro, todo, trazos, elegido, ahora, zoom, turno, viendoTurno, sitios, sitio, verBarrios, senalado, colas]);
+  }, [mapaRef, avisos, foro, todo, trazos, elegido, ahora, zoom, turno, queTurno, viendoTurno, sitios, sitio, verBarrios, senalado, colas]);
 
   useEffect(() => {
     const c = capas.current!.resaltado.clearLayers();
